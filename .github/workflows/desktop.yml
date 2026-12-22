@@ -1,0 +1,95 @@
+name: Desktop release builds
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/source_policy.py --require-git
+      - run: python3 tools/test_source_policy.py
+      - run: python3 tools/verify_dependency_policy.py --require-git
+      - run: python3 tools/test_dependency_policy.py
+      - run: python3 tools/package_desktop_source.py
+      - run: python3 tools/verify_dependency_policy.py --require-git --archive out/packages/Golgo13-*-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Golgo13-source
+          path: |
+            out/packages/*-source.zip
+            out/packages/*-source.zip.sha256
+  desktop:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, preset: windows}
+          - {os: ubuntu-22.04, preset: linux}
+          - {os: macos-14, preset: macos}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Linux desktop development libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxkbcommon-dev libwayland-dev libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev libudev-dev xvfb xauth
+      - name: Configure ROM-free release
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel 3
+      - name: Package
+        run: cpack --config out/${{ matrix.preset }}/CPackConfig.cmake
+      - name: Executable works without ROM for help and version
+        shell: bash
+        run: |
+          game="out/${{ matrix.preset }}/src/native/golgo13"
+          if [ -f "$game.exe" ]; then game="$game.exe"; fi
+          "$game" --version
+          "$game" --help
+      - name: Verify package and create checksums
+        shell: bash
+        run: python tools/verify_desktop_release.py --checksums out/packages/Golgo13-*.*
+      - name: Configure tests without proprietary data
+        run: cmake --preset desktop-tests
+      - name: Build tests
+        run: cmake --build --preset desktop-tests --parallel 3
+      - name: Test (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ctest --preset desktop-tests
+      - name: Test (Windows/macOS)
+        if: runner.os != 'Linux'
+        run: ctest --preset desktop-tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Golgo13-${{ matrix.preset }}
+          path: |
+            out/packages/*.zip
+            out/packages/*.tar.gz
+            out/packages/*.sha256
+  windows-cross:
+    needs: source
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix
+      - run: cmake --preset windows-cross
+      - run: cmake --build --preset windows-cross --parallel 3
+      - run: cpack --config out/windows-cross/CPackConfig.cmake
+      - run: python3 tools/verify_desktop_release.py --checksums out/packages/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Golgo13-windows-cross
+          path: |
+            out/packages/*.zip
+            out/packages/*.sha256

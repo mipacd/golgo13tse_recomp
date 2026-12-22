@@ -1,0 +1,31 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {"major": 3, "minor": 21, "patch": 0},
+  "configurePresets": [
+    {
+      "name": "desktop-base", "hidden": true, "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release", "BUILD_TESTING": "OFF",
+        "GOLGO_NATIVE_SDL": "ON", "GOLGO_FETCH_SDL2": "ON",
+        "GOLGO_RELEASE_BUILD": "ON", "GOLGO_NATIVE_FM": "ON", "GOLGO_NATIVE_SHADERS": "ON",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+      }
+    },
+    {"name": "windows", "inherits": "desktop-base", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}},
+    {"name": "linux", "inherits": "desktop-base", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}},
+    {"name": "macos", "inherits": "desktop-base", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"}, "cacheVariables": {"CMAKE_OSX_ARCHITECTURES": "x86_64;arm64", "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0"}},
+    {"name": "windows-cross", "inherits": "desktop-base", "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-x86_64.cmake"},
+    {"name": "macos-cross", "inherits": "desktop-base", "toolchainFile": "${sourceDir}/cmake/toolchains/osxcross.cmake"},
+    {"name": "desktop-tests", "generator": "Ninja", "binaryDir": "${sourceDir}/out/desktop-tests", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "BUILD_TESTING": "ON", "GOLGO_NATIVE_SDL": "ON", "GOLGO_FETCH_SDL2": "ON", "GOLGO_NATIVE_FM": "ON", "GOLGO_NATIVE_SHADERS": "ON"}}
+  ],
+  "buildPresets": [
+    {"name": "windows", "configurePreset": "windows", "targets": ["golgo13_native"]},
+    {"name": "linux", "configurePreset": "linux", "targets": ["golgo13_native"]},
+    {"name": "macos", "configurePreset": "macos", "targets": ["golgo13_native"]},
+    {"name": "windows-cross", "configurePreset": "windows-cross", "targets": ["golgo13_native"]},
+    {"name": "macos-cross", "configurePreset": "macos-cross", "targets": ["golgo13_native"]},
+    {"name": "desktop-tests", "configurePreset": "desktop-tests"}
+  ],
+  "testPresets": [{"name": "desktop-tests", "configurePreset": "desktop-tests", "output": {"outputOnFailure": true}}]
+}

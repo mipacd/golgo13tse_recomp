@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "dependencies": {
+    "sdl2": {
+      "revision": "2.32.10",
+      "url": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz",
+      "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+      "archive_root": "SDL2-2.32.10",
+      "required": ["CMakeLists.txt", "LICENSE.txt"]
+    },
+    "ymfm": {
+      "revision": "81aec25ccbb98f4873a255f7551ac4dadac59b4a",
+      "url": "https://codeload.github.com/aaronsgiles/ymfm/tar.gz/81aec25ccbb98f4873a255f7551ac4dadac59b4a",
+      "sha256": "9bcf001b30f53754c49cf2fb864792a64702b8aeebb105baa908ad5dd33f443f",
+      "archive_root": "ymfm-81aec25ccbb98f4873a255f7551ac4dadac59b4a",
+      "required": ["src/ymfm_opn.cpp", "src/ymfm_opl.cpp", "src/ymfm_fm.ipp", "LICENSE"]
+    },
+    "stb": {
+      "revision": "013ac3beddff3dbffafd5177e7972067cd2b5083",
+      "url": "https://codeload.github.com/nothings/stb/tar.gz/013ac3beddff3dbffafd5177e7972067cd2b5083",
+      "sha256": "b01aa93e1a968aed55f43e072c98ee401d2f20e897aabdb1a166c7166886ed11",
+      "archive_root": "stb-013ac3beddff3dbffafd5177e7972067cd2b5083",
+      "required": ["stb_image.h", "LICENSE"]
+    },
+    "console_video": {
+      "revision": "3620f5b96af2668d8c065bf78abf219224d236b8",
+      "url": "https://codeload.github.com/sega-dreamcast/dreamhal/tar.gz/3620f5b96af2668d8c065bf78abf219224d236b8",
+      "sha256": "c65de6b2b498f44429d6a567f50f0f1f46e38e945e75c429891633524474a479",
+      "archive_root": "dreamhal-3620f5b96af2668d8c065bf78abf219224d236b8",
+      "required": ["startup/startup_support.c", "inc/startup_support.h", "LICENSE"]
+    }
+  }
+}
