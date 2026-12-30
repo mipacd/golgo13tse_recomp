@@ -26,7 +26,9 @@ void clocks(){
     }
 }
 struct Host final : NativeMenuHost {
-    bool fail=false;FrameRate mode=FrameRate::Default;NativeSettings saved;
+    bool fail=false,fail_sync=false,sync=false;FrameRate mode=FrameRate::Default;NativeSettings saved;
+    bool vsync_available() const override{return true;}
+    bool set_vsync(bool value,std::string& error) override{if(fail_sync){error="SYNC FAILURE";return false;}sync=value;return true;}
     bool keyboard_available() const override{return true;}
     bool framerate_available() const override{return true;}
     bool set_framerate(FrameRate value,std::string& error) override{if(fail){error="VSYNC FAILURE";return false;}mode=value;return true;}
@@ -44,11 +46,21 @@ void menu(){
     press(NavAccept);require(host.mode==FrameRate::MatchRefresh && host.saved.framerate==host.mode,"Refresh selection did not apply/persist");
     host.fail=true;press(NavAccept);
     require(menu.view().framerate()==FrameRate::MatchRefresh && host.saved.framerate==host.mode,"Rejected VSync did not roll back");
+    host.fail=false;press(NavDown);press(NavDown);
+    require(menu.view().rows()[3].label=="VSYNC" && menu.view().rows()[3].enabled,"VSync row unavailable");
+    press(NavAccept);require(host.sync && host.saved.vsync && menu.view().vsync_enabled(),"VSync did not apply/persist");
+    require(host.mode==FrameRate::MatchRefresh,"VSync changed interpolation mode");
+    host.fail_sync=true;press(NavAccept);
+    require(host.sync && host.saved.vsync && menu.view().vsync_enabled(),"Failed VSync change lost the active preference");
+    host.fail_sync=false;press(NavAccept);require(!host.sync && !host.saved.vsync,"VSync did not switch off independently");
     host.fail=false;auto restored=host.saved;restored.framerate=FrameRate::Default;
     require(menu.restore_preferences(restored) && host.mode==FrameRate::Default,"Refresh settings did not restore");
     restored.framerate=FrameRate::MatchRefresh;
     require(menu.restore_preferences(restored) && host.mode==FrameRate::MatchRefresh && menu.view().framerate()==host.mode,
         "Restored refresh host and menu disagree");
+    restored.vsync=true;restored.framerate=FrameRate::Default;
+    require(menu.restore_preferences(restored) && host.sync && menu.view().vsync_enabled() && host.mode==FrameRate::Default,
+        "Default framerate with VSync did not restore independently");
 }
 void interpolation(){
     FrameInterpolator images;const std::uint32_t a[]{0xFF000000,0xFFFF0000},b[]{0xFFFFFFFF,0xFF0000FF};

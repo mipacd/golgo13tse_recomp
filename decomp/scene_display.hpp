@@ -34,4 +34,17 @@ struct SpriteRasterLayout {
     }
 };
 
+struct PauseDisplayLayout {
+    // The pause handler changes CHR1 through serial MMC1 stores after the hit
+    // and again after its delay. Their settling rows are part of the visible
+    // split: the original Y=$3E marker yields sky [0,64), portrait [64,168),
+    // then text. Switching at the hit/delay alone exposes wrong-bank tiles.
+    static constexpr std::uint16_t sky_end(std::uint8_t marker_y) noexcept {
+        return SpriteRasterLayout::after_sprite_delay(marker_y,1);
+    }
+    static constexpr std::uint16_t portrait_end(std::uint8_t marker_y) noexcept {
+        return SpriteRasterLayout::after_sprite_delay(marker_y,105);
+    }
+};
+
 } // namespace golgo13::decomp

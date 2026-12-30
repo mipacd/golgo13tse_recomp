@@ -136,7 +136,15 @@ void checks() {
         policy.shaders=std::vector<std::string>(17,"a.glsl");std::stringstream invalid;require(!write_native_settings(invalid,"SDL2",policy),"Unbounded shader chain written");
         policy.shaders={"line\nbreak.glsl"};require(!write_native_settings(invalid,"SDL2",policy),"Control character in shader selection written");
     }
-    auto v17=text;v17.replace(v17.find("SETTINGS 18"),11,"SETTINGS 17");v17.erase(v17.find("shader_chain 0\n"),15);
+    auto v18=text;v18.replace(v18.find("SETTINGS 19"),11,"SETTINGS 18");v18.erase(v18.find("vsync 0\n"),8);
+    std::stringstream old_vsync(v18);require(read_native_settings(old_vsync,"SDL2",restored,error) && !restored.vsync,"V18 default VSync migration differs");
+    auto matched=v18;matched.replace(matched.find("framerate 0"),11,"framerate 1");
+    std::stringstream old_matched(matched);require(read_native_settings(old_matched,"SDL2",restored,error) && restored.vsync,"V18 Match Refresh lost implicit VSync");
+    auto sync=settings;sync.vsync=true;std::stringstream sync_file;
+    require(write_native_settings(sync_file,"SDL2",sync) && read_native_settings(sync_file,"SDL2",restored,error) && restored.vsync,"VSync preference roundtrip failed");
+    auto bad_sync=text;bad_sync.replace(bad_sync.find("vsync 0"),7,"vsync 2");std::stringstream rejected_sync(bad_sync);
+    require(!read_native_settings(rejected_sync,"SDL2",restored,error) && restored.vsync,"Invalid VSync was accepted or changed loaded settings");
+    auto v17=v18;v17.replace(v17.find("SETTINGS 18"),11,"SETTINGS 17");v17.erase(v17.find("shader_chain 0\n"),15);
     std::stringstream old_shaders(v17);require(read_native_settings(old_shaders,"SDL2",restored,error) && restored.shaders.empty(),"V17 shader default did not migrate");
     auto v16=v17;v16.replace(v16.find("SETTINGS 17"),11,"SETTINGS 16");v16.erase(v16.find("audio_rendering 0\n"),18);
     std::stringstream old_fm(v16);require(read_native_settings(old_fm,"SDL2",restored,error) && restored.audio_rendering==AudioRendering::Nes,"V16 audio default did not migrate");

@@ -28,6 +28,8 @@ struct NativeMenuHost {
     virtual golgo::host::DisplayMode window_mode() const {return golgo::host::DisplayMode::Windowed;}
     virtual bool set_window_mode(golgo::host::DisplayMode,std::string& error){error="UNAVAILABLE";return false;}
     virtual bool framerate_available() const {return false;}
+    virtual bool vsync_available() const {return false;}
+    virtual bool set_vsync(bool,std::string& error){error="VSYNC UNAVAILABLE";return false;}
     virtual bool set_framerate(golgo::host::FrameRate,std::string& error){error="UNAVAILABLE";return false;}
     virtual bool act_selection_available() const {return false;}
     virtual bool start_game_act(unsigned,std::string& error){error="UNAVAILABLE";return false;}
@@ -79,6 +81,7 @@ struct NativeMenuHost {
     virtual bool challenge_active() const {return false;}
     virtual bool set_cheats(const golgo::host::CheatSettings&,std::string& error){error="UNAVAILABLE";return false;}
     virtual bool save_preferences(const NativeSettings& settings,std::string& error) {
+        if(settings.vsync){error="VSYNC SETTINGS UNAVAILABLE";return false;}
         if(!settings.shaders.empty()){error="SHADER SETTINGS UNAVAILABLE";return false;}
         if(settings.audio_rendering!=golgo::host::AudioRendering::Nes){error="AUDIO RENDERING SETTINGS UNAVAILABLE";return false;}
         if(settings.aspect!=golgo::host::AspectRatio::Native){error="ASPECT SETTINGS UNAVAILABLE";return false;}
@@ -140,6 +143,7 @@ private:
     bool screen_fill_=true;
     golgo::host::AspectRatio aspect_=golgo::host::AspectRatio::Native;
     golgo::host::FrameRate framerate_=golgo::host::FrameRate::Default;
+    bool vsync_=false;
     bool remember_maze_walls_=true;
     bool map_open_=false;
     bool world_map_open_=false;
@@ -181,6 +185,7 @@ private:
     bool maze_resolution_available() const override {return host_.maze_resolution_available();}
     void aspect_changed(golgo::host::AspectRatio) override;
     void framerate_changed(golgo::host::FrameRate) override;
+    void vsync_changed(bool) override;
     void audio_channels_changed(golgo::host::AudioChannels) override;
     void audio_rendering_changed(golgo::host::AudioRendering) override;
     void maze_turn_audio_changed(bool) override;

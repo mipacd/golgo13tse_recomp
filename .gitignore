@@ -89,6 +89,7 @@
 !/tools/build-dreamcast-tile-probe.ps1
 !/tools/build-dreamcast-video-probe.ps1
 !/tools/build-dreamcast.ps1
+!/tools/build-macos-cross.sh
 !/tools/check_capture_frames.py
 !/tools/desktop/Dockerfile
 !/tools/dreamcast/CMakeLists.txt

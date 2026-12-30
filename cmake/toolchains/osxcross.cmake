@@ -4,6 +4,10 @@ if(NOT DEFINED ENV{OSXCROSS_ROOT} OR NOT DEFINED ENV{OSXCROSS_TARGET} OR NOT DEF
 endif()
 set(CMAKE_C_COMPILER "$ENV{OSXCROSS_ROOT}/bin/$ENV{OSXCROSS_TARGET}-clang")
 set(CMAKE_CXX_COMPILER "$ENV{OSXCROSS_ROOT}/bin/$ENV{OSXCROSS_TARGET}-clang++")
+# Upstream Clang on a Linux host can otherwise select ar/ranlib, producing
+# archives of fat objects instead of the universal archives Darwin expects.
+set(CMAKE_LIBTOOL "$ENV{OSXCROSS_ROOT}/bin/$ENV{OSXCROSS_TARGET}-libtool" CACHE FILEPATH "Darwin static-library tool")
+set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/../OsxCrossLibraries.cmake")
 set(CMAKE_OSX_SYSROOT "$ENV{OSXCROSS_SDK}" CACHE PATH "macOS target SDK")
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Oldest supported macOS")
 if("$ENV{OSXCROSS_TARGET}" MATCHES "^arm64")

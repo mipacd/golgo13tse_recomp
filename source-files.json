@@ -35,6 +35,7 @@
     "packaging/licenses/gcc/README",
     "packaging/licenses/gcc/winpthreads.txt",
     "tools/build-dreamcast.ps1",
+    "tools/build-macos-cross.sh",
     "tools/build-dreamcast-native.ps1",
     "tools/build-dreamcast-tile-probe.ps1",
     "tools/build-dreamcast-video-probe.ps1",

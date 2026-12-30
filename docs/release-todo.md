@@ -5,7 +5,7 @@
   external patch: `decensor.ips`. No extracted assets are shipped.
 - Project-authored code is MIT licensed; dependency notices ship separately.
 - [Validation results](desktop-validation.md) distinguish executed builds from
-  the macOS configurations that still need target-system verification.
+  the cross-compiled universal macOS package that still needs runtime verification.
 - Before publishing: complete playthrough acceptance and test rendering, audio,
   input, saving and patch switching on clean target machines.
 - macOS signing/notarization and installers are not configured.

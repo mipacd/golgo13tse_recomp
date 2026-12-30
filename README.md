@@ -27,7 +27,7 @@ macOS. Campaign coverage and visual accuracy are still being improved.
   drop walls passable when backtracking.
 - **Save and resume:** save slots, load slots, and optional autosaving.
 - **Display and sound options:** windowed, borderless, and fullscreen display;
-  Match Refresh presentation without speeding up gameplay; RetroArch-compatible
+  separate VSync and Match Refresh options without speeding up gameplay; RetroArch-compatible
   GLSL shaders and multipass presets; original NES or FM audio rendering;
   mono, stereo, 5.1, and 7.1 output; and an optional maze turn audio fix.
 - **Optional decensor patch:** switch patched text and graphics on or off
@@ -122,8 +122,9 @@ Contributor file selection is covered in [repository contents](docs/repository-c
 
 ## Project status and license
 
-Windows and Linux builds have been tested; macOS builds still need verification
-on a Mac. Dreamcast, Vita, 3DS, Switch, and legacy Windows releases remain work
+Windows and Linux builds have been tested. A universal Intel/Apple Silicon
+macOS 11+ package has been cross-compiled; runtime testing on a Mac is still
+needed. Dreamcast, Vita, 3DS, Switch, and legacy Windows releases remain work
 in progress. See [release status](docs/release-todo.md) and
 [validation results](docs/desktop-validation.md) for current limitations.
 

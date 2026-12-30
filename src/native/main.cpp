@@ -95,7 +95,7 @@ int main(int argc,char** argv) {
                 const auto physical=presenter->input();if(physical.quit)break;
                 if(physical.paused){presenter->updates_due(false);presenter->present(game.display(),true);presenter->wait_for_tick();continue;}
                 physical_buttons=physical.buttons;
-                if(realtime && presenter->match_refresh())due=presenter->updates_due(true);
+                if(realtime)due=presenter->updates_due(true);
             }
 #endif
             for(unsigned update=0;update<due && (tick<frames || (window && frames==0));++update) {

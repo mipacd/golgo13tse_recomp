@@ -31,7 +31,7 @@ InputProfile defaults() {
     constexpr SDL_GameControllerButton buttons[]{SDL_CONTROLLER_BUTTON_A,SDL_CONTROLLER_BUTTON_X,
         SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_START,SDL_CONTROLLER_BUTTON_DPAD_UP,
         SDL_CONTROLLER_BUTTON_DPAD_DOWN,SDL_CONTROLLER_BUTTON_DPAD_LEFT,SDL_CONTROLLER_BUTTON_DPAD_RIGHT,SDL_CONTROLLER_BUTTON_GUIDE};
-    for(unsigned i=0;i<9;++i){p.keys[i]={BindingKind::Key,keys[i]};p.controller[i]={BindingKind::Button,static_cast<std::uint16_t>(buttons[i])};}
+    for(unsigned i=0;i<9;++i){p.keys[i]={BindingKind::Key,static_cast<std::uint16_t>(keys[i])};p.controller[i]={BindingKind::Button,static_cast<std::uint16_t>(buttons[i])};}
     p.controller[9]={BindingKind::AxisPositive,SDL_CONTROLLER_AXIS_TRIGGERRIGHT};
     p.keys[10]={BindingKind::Key,SDL_SCANCODE_TAB};p.controller[10]={BindingKind::Button,SDL_CONTROLLER_BUTTON_LEFTSTICK};
     return p;
@@ -85,7 +85,7 @@ struct SdlPresenter::Impl : NativeMenuHost {
     std::uint64_t audio_frames=0;
     std::array<std::uint32_t,256*240> pixels{};
     std::uint64_t deadline=0,frequency=0;
-    bool paced=false,hidden=false,vsync_supported=false;
+    bool paced=false,hidden=false,vsync_supported=false,vsync=false;
     double refresh_hz=60;
     golgo::host::FrameRate framerate=golgo::host::FrameRate::Default;
     golgo::host::FrameAccumulator clock;
@@ -227,15 +227,22 @@ struct SdlPresenter::Impl : NativeMenuHost {
         if(hidden)SDL_HideWindow(window);
         refresh_display();invalidate_presentation();return false;
     }
-    bool framerate_available() const override {return vsync_supported;}
+    bool framerate_available() const override {return true;}
+    bool vsync_available() const override {return vsync_supported;}
+    bool set_vsync(bool enabled,std::string& error) override {
+        if(enabled && !vsync_supported){error="VSYNC UNAVAILABLE";return false;}
+        // Hidden/unpaced capture jobs must not wait for a physical refresh.
+        if(vsync_supported && SDL_RenderSetVSync(renderer,paced && !hidden && enabled ? 1 : 0)!=0){
+            error=SDL_GetError();return false;
+        }
+        vsync=enabled;invalidate_presentation();return true;
+    }
     void refresh_display() {
         SDL_DisplayMode mode{};const int display=SDL_GetWindowDisplayIndex(window);
         refresh_hz=display>=0 && SDL_GetCurrentDisplayMode(display,&mode)==0 && mode.refresh_rate>0 ? mode.refresh_rate : 60;
     }
     bool set_framerate(golgo::host::FrameRate mode,std::string& error) override {
-        if(static_cast<unsigned>(mode)>1 || !vsync_supported){error="VSYNC UNAVAILABLE";return false;}
-        // Unpaced development captures never wait for a display or audio device.
-        if(SDL_RenderSetVSync(renderer,paced && mode==golgo::host::FrameRate::MatchRefresh ? 1 : 0)!=0){error=SDL_GetError();return false;}
+        if(static_cast<unsigned>(mode)>1){error="INVALID FRAMERATE";return false;}
         framerate=mode;refresh_display();invalidate_presentation();return true;
     }
     void mute_audio() {
@@ -442,7 +449,7 @@ struct SdlPresenter::Impl : NativeMenuHost {
         return save_preferences({profile,menu ? menu->view().autosave_mode() : golgo::host::AutosaveMode::Off,
             menu && menu->view().decensor_enabled(),menu ? menu->view().cheat_settings() : golgo::host::CheatSettings{},
             menu ? menu->view().difficulty() : golgo::host::Difficulty::Normal,feedback_output.enabled(),
-            menu ? menu->view().audio_channels() : golgo::host::AudioChannels::Mono,menu && menu->view().maze_turn_audio_enabled(),menu && menu->view().health_bar_enabled(),!menu || menu->view().remember_maze_walls_enabled(),menu ? menu->view().maze_map_display() : golgo::host::MazeMapDisplay::Overlay,!menu || menu->view().overworld_map_enabled(),!menu || menu->view().screen_fill_enabled(),framerate,window_mode(),maze_3d,maze_resolution,aspect,audio_rendering,shader_chain()},error);
+            menu ? menu->view().audio_channels() : golgo::host::AudioChannels::Mono,menu && menu->view().maze_turn_audio_enabled(),menu && menu->view().health_bar_enabled(),!menu || menu->view().remember_maze_walls_enabled(),menu ? menu->view().maze_map_display() : golgo::host::MazeMapDisplay::Overlay,!menu || menu->view().overworld_map_enabled(),!menu || menu->view().screen_fill_enabled(),framerate,window_mode(),maze_3d,maze_resolution,aspect,audio_rendering,shader_chain(),vsync},error);
     }
     bool save_preferences(const NativeSettings& settings,std::string& error) override {
         auto temporary=profile_path;temporary+=".tmp";
@@ -737,7 +744,7 @@ void SdlPresenter::wait_for_tick() {
     auto& p=*impl_;
     // The original game tick is independent of monitor refresh. A lagging host
     // receives a fresh deadline rather than accelerating the simulation.
-    if(p.paced && !p.hidden && match_refresh())return; // SDL_RenderPresent waits for VSync.
+    if(p.paced && !p.hidden && p.vsync)return; // SDL_RenderPresent waits for VSync.
     const auto step=static_cast<std::uint64_t>(p.frequency/(match_refresh() ? p.refresh_hz : 60.0988));
     p.deadline+=step;
     auto now=SDL_GetPerformanceCounter();

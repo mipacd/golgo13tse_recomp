@@ -40,6 +40,8 @@ bool NativeInputMenu::restore_preferences(const NativeSettings& settings) {
     menu_.restore_maze_render(maze_enabled,host_.maze_resolution_value());
     if(host_.framerate_available())framerate_changed(settings.framerate);
     else {framerate_=FrameRate::Default;menu_.restore_framerate(framerate_);}
+    if(host_.vsync_available())vsync_changed(settings.vsync);
+    else {vsync_=false;menu_.restore_vsync(false);}
     remember_maze_walls_changed(settings.remember_maze_walls);
     close_map();menu_.restore_maze_map(settings.maze_map);
     menu_.restore_overworld_map(settings.overworld_map);
@@ -83,6 +85,7 @@ void NativeInputMenu::stopped(const std::string& message) {
 bool NativeInputMenu::supports(MenuFeature feature) const {
     if(feature==MenuFeature::WindowMode)return host_.window_modes_available();
     if(feature==MenuFeature::FrameRate)return host_.framerate_available();
+    if(feature==MenuFeature::VSync)return host_.vsync_available();
     if(feature==MenuFeature::SaveStates)return host_.game_saves_available();
     if(feature==MenuFeature::Autosave)return host_.autosave_available();
     if(feature==MenuFeature::StageSelect)return host_.act_selection_available();
@@ -213,7 +216,7 @@ void NativeInputMenu::reset_mappings() {
     auto profile=defaults_;profile.devices=mapper_.profile().devices;mapper_.replace(profile);
 }
 void NativeInputMenu::persist(DisplayMode display_mode,AutosaveMode mode) {
-    std::string error;if(!host_.save_preferences({mapper_.profile(),mode,menu_.decensor_enabled(),menu_.cheat_settings(),menu_.difficulty(),menu_.vibration_enabled(),menu_.audio_channels(),menu_.maze_turn_audio_enabled(),menu_.health_bar_enabled(),menu_.remember_maze_walls_enabled(),menu_.maze_map_display(),menu_.overworld_map_enabled(),menu_.screen_fill_enabled(),menu_.framerate(),display_mode,menu_.maze_3d_enabled(),menu_.maze_render_resolution(),aspect_,audio_rendering_,host_.shader_chain()},error))menu_.show_message("SETTINGS SAVE FAILED: "+error);
+    std::string error;if(!host_.save_preferences({mapper_.profile(),mode,menu_.decensor_enabled(),menu_.cheat_settings(),menu_.difficulty(),menu_.vibration_enabled(),menu_.audio_channels(),menu_.maze_turn_audio_enabled(),menu_.health_bar_enabled(),menu_.remember_maze_walls_enabled(),menu_.maze_map_display(),menu_.overworld_map_enabled(),menu_.screen_fill_enabled(),menu_.framerate(),display_mode,menu_.maze_3d_enabled(),menu_.maze_render_resolution(),aspect_,audio_rendering_,host_.shader_chain(),vsync_},error))menu_.show_message("SETTINGS SAVE FAILED: "+error);
 }
 bool NativeInputMenu::save(unsigned slot,std::string& e){return host_.save_game(slot,e);}
 bool NativeInputMenu::load(unsigned slot,std::string& e){
@@ -278,6 +281,12 @@ void NativeInputMenu::framerate_changed(FrameRate mode){
     std::string error;
     if(host_.set_framerate(mode,error)){framerate_=mode;menu_.restore_framerate(mode);}
     else {menu_.restore_framerate(framerate_);menu_.show_message("FRAMERATE CHANGE FAILED: "+error);}
+}
+void NativeInputMenu::vsync_changed(bool enabled){
+    std::string error;
+    if(host_.set_vsync(enabled,error))vsync_=enabled;
+    else menu_.show_message("VSYNC CHANGE FAILED: "+error);
+    menu_.restore_vsync(vsync_);
 }
 void NativeInputMenu::audio_channels_changed(AudioChannels mode){
     std::string error;

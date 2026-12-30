@@ -25,9 +25,11 @@ struct NativeSettings {
     golgo::host::AspectRatio aspect=golgo::host::AspectRatio::Native;
     golgo::host::AudioRendering audio_rendering=golgo::host::AudioRendering::Nes;
     std::vector<std::string> shaders;
+    bool vsync=false;
 };
 // The settings envelope keeps the existing input-profile encoding and accepts
-// legacy input-only and v1 through v17 envelopes. Absent shaders default empty.
+// legacy input-only and v1 through v18 envelopes. Absent shaders default empty.
+// Older Match Refresh profiles retain their formerly implicit VSync.
 // Aspect defaults Native;
 // absent audio rendering defaults to the original PSG.
 // Window mode defaults to Windowed;

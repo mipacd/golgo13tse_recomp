@@ -138,17 +138,17 @@ void PauseOverlayManager::advance_live(BootBus& bus, SceneInputManager& input,
     input.poll(bus,buttons);
     sample_peripheral(bus,peripheral);
     // $8083 uses BVS/BVC: wait for sprite-zero hit, not vblank. The first
-    // bank supplies the helicopter/sky above the original Y=$3E marker.
+    // bank supplies the pause heading above the original Y=$3E marker.
     bus.wait_for_sprite_zero_hit();
+    const auto marker_y=bus.read(0x0200);
+    bus.present_background_band({0,PauseDisplayLayout::sky_end(marker_y),BackgroundSource::Scroll});
     bus.write(0x00FA,0x0E); write_mmc1_chr_bank_one(bus,0x0E);
     // LDX #10, LDY #37; first inner loop has 37 iterations, then nine
     // 256-iteration loops. Includes loads and taken/non-taken branches.
     bus.elapse_cpu_cycles(11748);
-    // The fixed delay spans 103 more rows. Retain the middle portrait bank
-    // through row 165 before selecting the lower text bank. CPU-source OAM
-    // is stable in this pause frame; hosts retain completed GPU tile bands.
-    const auto marker_y=bus.read(0x0200);
-    bus.present_background_band({0,SpriteRasterLayout::after_sprite_delay(marker_y,103),BackgroundSource::Scroll});
+    // Include the serial CHR-write settling rows at both ends of the delay.
+    // CPU-source OAM is stable here; all hosts retain the same tile bands.
+    bus.present_background_band({0,PauseDisplayLayout::portrait_end(marker_y),BackgroundSource::Scroll});
     bus.write(0x00FA,0x0D); write_mmc1_chr_bank_one(bus,0x0D);
 }
 void PauseOverlayManager::resume_gameplay(BootBus& bus, SceneInputManager& input,

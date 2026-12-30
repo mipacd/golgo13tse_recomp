@@ -74,9 +74,26 @@ cmake --build --preset macos-cross --parallel 3
 cpack --config out/macos-cross/CPackConfig.cmake
 ```
 
-Use an `arm64-apple-darwin...` wrapper for arm64. Cross builds produce one
-architecture; native macOS CI produces the universal package. This toolchain
-file is a configuration, not a bundled SDK or a substitute for testing on a Mac.
+Use an `arm64-apple-darwin...` wrapper for an arm64-only build. With an OSXCross
+installation supporting both architectures, the convenience script produces a
+universal Intel/Apple Silicon package:
+
+```sh
+bash tools/build-macos-cross.sh
+```
+
+It uses the three environment variables above, verifies both architectures in
+the binary, and writes the package/checksum to `out/packages/`. Set
+`GOLGO_MACOS_ARCHITECTURES=x86_64` or `arm64` for a single architecture.
+Native macOS CI also produces a universal package. The toolchain file does not
+include an SDK or replace runtime testing on a Mac.
+Linux Clang also needs its Darwin compiler runtime. Complete OSXCross's
+`build_compiler_rt.sh` setup and follow the installation commands it prints;
+otherwise SDL's availability checks may fail to link with a missing
+`__isPlatformVersionAtLeast` symbol. The cross toolchain uses Darwin libtool to
+create universal static archives; ordinary ar archives of fat objects do not
+provide the required architecture-specific symbol indexes.
+
 Windows builds from macOS may use an installed MinGW-w64 toolchain with the
 same preset; pass `-DGOLGO_MINGW_ROOT=/path/to/target/sysroot` if installed
 outside `/usr` and put the cross-compiler wrappers on PATH.

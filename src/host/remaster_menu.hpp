@@ -20,7 +20,7 @@ enum class DisplayMode { Windowed, Borderless, Fullscreen };
 enum class AutosaveMode { Off, FiveMinutes, StageClear };
 enum class InputMode { Automatic, Keyboard, Controller };
 enum class FrameRate { Default, MatchRefresh };
-enum class MenuFeature { SaveStates, Shaders, Maze3D, AudioRendering, AudioChannels, Keyboard, InputSource, FrameRate,
+enum class MenuFeature { SaveStates, Shaders, Maze3D, AudioRendering, AudioChannels, Keyboard, InputSource, FrameRate, VSync,
     WindowMode,AspectRatio,ScreenFill,StageSelect,Cheats,Difficulty,Maps,MazeWallMemory,MazeTurnAudio,HealthBar,MazeMode,Vibration,Decensor,Autosave,MazeMap,OverworldMap };
 struct MenuRow {
     std::string label;
@@ -56,6 +56,7 @@ public:
     virtual void screen_fill_changed(bool enabled) = 0;
     virtual void aspect_changed(AspectRatio aspect) = 0;
     virtual void framerate_changed(FrameRate mode) = 0;
+    virtual void vsync_changed(bool) {}
     virtual void audio_channels_changed(AudioChannels mode) = 0;
     virtual unsigned audio_channel_modes() const {return 4;}
     virtual void audio_rendering_changed(AudioRendering) {}
@@ -106,6 +107,8 @@ public:
     void restore_aspect(AspectRatio aspect) { aspect_ = aspect; }
     void restore_framerate(FrameRate mode) { framerate_ = mode; }
     FrameRate framerate() const noexcept {return framerate_;}
+    void restore_vsync(bool enabled) {vsync_=enabled;}
+    bool vsync_enabled() const noexcept {return vsync_;}
     void restore_audio_channels(AudioChannels mode) { audio_channels_ = mode; }
     AudioChannels audio_channels() const noexcept {return audio_channels_;}
     void restore_audio_rendering(AudioRendering mode) {audio_rendering_=mode;}
@@ -164,6 +167,7 @@ private:
     bool screen_fill_ = true;
     AspectRatio aspect_ = AspectRatio::Native;
     FrameRate framerate_ = FrameRate::Default;
+    bool vsync_=false;
     AudioChannels audio_channels_ = AudioChannels::Mono;
     AudioRendering audio_rendering_=AudioRendering::Nes;
     bool maze_turn_audio_=false;

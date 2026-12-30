@@ -2,6 +2,30 @@
 
 The desktop window title is **Golgo 13: Top Secret Episode**.
 
+## Original pause screen
+
+The pause raster retains the heading bank through row 63, the portrait bank
+through row 167, and the lower text bank from row 168. The previous boundaries
+at 63/166 selected portrait tiles a row early and font tiles two rows early,
+exposing stray pixels and a white line below the portrait. The corrected
+`PauseDisplayLayout` includes the serial CHR-write settling rows at both splits.
+
+The supplied Act 2 pause state was checked in FCEUX independently of the native
+renderer. Connected death/retry/pause checks also cover native CPU pixels, GPU
+tile commands, paused save/load, unchanged audio, and resuming gameplay.
+
+## VSync and presentation timing
+
+Display settings expose VSync separately from Match Refresh. VSync synchronizes
+presentation to the monitor; Match Refresh controls higher-rate interpolated
+presentation. All real-time modes use the same fixed game-update accumulator,
+so monitor refresh cannot change game speed. With VSync off, software pacing
+uses the selected presentation rate. Unsupported backends gray out VSync;
+hidden/unpaced captures do not wait for the monitor.
+
+Settings format V19 stores the VSync preference. Earlier profiles remain
+readable, retaining the implicit VSync previously used by Match Refresh.
+
 ## Title portrait
 
 The 8x16 sprite-zero marker begins at OAM Y `$8A`, but its first fourteen rows

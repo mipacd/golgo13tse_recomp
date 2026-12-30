@@ -11,7 +11,7 @@ bool write_native_settings(std::ostream& output,const std::string& platform,cons
     if(static_cast<unsigned>(settings.autosave)>2 || !valid_cheats(settings.cheats) || static_cast<unsigned>(settings.difficulty)>2 || static_cast<unsigned>(settings.audio_channels)>3 || static_cast<unsigned>(settings.maze_map)>2 || static_cast<unsigned>(settings.framerate)>1 || static_cast<unsigned>(settings.window_mode)>2 || static_cast<unsigned>(settings.maze_resolution)>3)return false;
     std::ostringstream input;
     if(!write_input_profile(input,platform,settings.input))return false;
-    output<<"GOLGO_NATIVE_SETTINGS 18 "<<platform<<'\n'<<"autosave "<<unsigned(settings.autosave)
+    output<<"GOLGO_NATIVE_SETTINGS 19 "<<platform<<'\n'<<"autosave "<<unsigned(settings.autosave)
           <<'\n'<<"decensor "<<unsigned(settings.decensor)<<'\n'
           <<"cheats "<<unsigned(settings.cheats.health)<<' '<<unsigned(settings.cheats.bullets)<<' '
           <<unsigned(settings.cheats.disable_passive_health_loss)<<'\n'<<"difficulty "<<unsigned(settings.difficulty)<<'\n'
@@ -29,6 +29,7 @@ bool write_native_settings(std::ostream& output,const std::string& platform,cons
           <<"audio_rendering "<<unsigned(settings.audio_rendering)<<'\n'
           <<"shader_chain "<<settings.shaders.size()<<'\n';
     for(const auto& shader:settings.shaders)output<<"shader "<<std::quoted(shader)<<'\n';
+    output<<"vsync "<<unsigned(settings.vsync)<<'\n';
     output<<input.str();
     return bool(output);
 }
@@ -46,7 +47,7 @@ bool read_native_settings(std::istream& input,const std::string& platform,Native
         std::istringstream legacy(text);
         if(!read_input_profile(legacy,platform,next.input,error))return false;
     } else {
-        if(magic!="GOLGO_NATIVE_SETTINGS" || version<1 || version>18 || tag!=platform ||
+        if(magic!="GOLGO_NATIVE_SETTINGS" || version<1 || version>19 || tag!=platform ||
            !(stream>>key>>mode) || key!="autosave" || mode>2){error="INVALID SETTINGS HEADER";return false;}
         next.autosave=static_cast<golgo::host::AutosaveMode>(mode);
         if(version>=2) {
@@ -140,6 +141,11 @@ bool read_native_settings(std::istream& input,const std::string& platform,Native
             }
             if(!valid_shader_selection(next.shaders)){error="INVALID SHADER SELECTION";return false;}
         }
+        if(version>=19){
+            unsigned value=0;
+            if(!(stream>>key>>value) || key!="vsync" || value>1){error="INVALID VSYNC SETTING";return false;}
+            next.vsync=value!=0;
+        }else next.vsync=next.framerate==golgo::host::FrameRate::MatchRefresh;
         if(!read_input_profile(stream,platform,next.input,error))return false;
     }
     output=next;return true;

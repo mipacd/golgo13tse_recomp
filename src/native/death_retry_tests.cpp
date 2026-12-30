@@ -52,7 +52,7 @@ void pause_picture(const std::shared_ptr<const NativeCartridgeImage>& assets,Fra
     const auto sky=static_picture(assets,state,3,0x10),portrait=static_picture(assets,state,14,0x10),font=static_picture(assets,state,13);
     unsigned different_top=0,different_middle=0;
     for(unsigned y=0;y<240;++y)for(unsigned x=0;x<256;++x){
-        const auto at=y*256+x;const auto expected=y<63 ? sky[at] : y<166 ? portrait[at] : font[at];
+        const auto at=y*256+x;const auto expected=y<64 ? sky[at] : y<168 ? portrait[at] : font[at];
         require(game.display().pixels()[at]==expected,"Pause sky/portrait/font bands differ");
         if(y<63 && sky[at]!=font[at])++different_top;
         if(y>=63 && y<166 && portrait[at]!=font[at])++different_middle;
@@ -73,7 +73,7 @@ int main(int argc,char** argv){try{
     }
     const std::array<std::uint8_t,10> pause_wait{0x2c,2,0x20,0x70,0xfb,0x2c,2,0x20,0x50,0xfb};
     require(std::equal(pause_wait.begin(),pause_wait.end(),assets->program_data().begin()+16384+0x83),"Pause wait provenance differs");
-    require(SpriteRasterLayout::after_sprite_delay(62,103)==166,"Pause raster delay differs");
+    require(PauseDisplayLayout::sky_end(62)==64 && PauseDisplayLayout::portrait_end(62)==168,"Pause raster settling rows differ");
     require(SpriteRasterLayout::after_sprite_delay(138,9,14)==162 && SpriteRasterLayout::after_sprite_delay(255,34)==240,
         "Opening display split overflowed");
     // The title marker's only opaque row is row 6 of its lower 8x8 tile.

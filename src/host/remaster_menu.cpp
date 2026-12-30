@@ -62,7 +62,8 @@ std::vector<MenuRow> RemasterMenu::rows() const {
         return {{services_.display_setting_name(), services_.display_label(display_), services_.supports(MenuFeature::WindowMode)},
                 {"FRAMERATE", framerate_ == FrameRate::Default ? "DEFAULT" : "MATCH REFRESH", services_.supports(MenuFeature::FrameRate)},
                 {"ASPECT RATIO", aspect_ == AspectRatio::Native ? "NATIVE" :
-                    aspect_ == AspectRatio::Wide16x9 ? "16:9" : "21:9", services_.supports(MenuFeature::AspectRatio)}};
+                    aspect_ == AspectRatio::Wide16x9 ? "16:9" : "21:9", services_.supports(MenuFeature::AspectRatio)},
+                {"VSYNC",vsync_ ? "ON" : "OFF",services_.supports(MenuFeature::VSync)}};
     case Page::Graphics:
         return {{"FILL SCREEN", screen_fill_ ? "ON" : "OFF / ORIGINAL", services_.supports(MenuFeature::ScreenFill)},
                 {"SHADERS",std::to_string(services_.shader_chain().size())+" LOADED",services_.supports(MenuFeature::Shaders)},
@@ -385,6 +386,9 @@ void RemasterMenu::activate() {
         }
         break;
     case Page::Display: {
+        if(selected_==3){
+            vsync_=!vsync_;services_.vsync_changed(vsync_);services_.persist(display_,autosave_);break;
+        }
         if (selected_==1) {
             framerate_=framerate_==FrameRate::Default ? FrameRate::MatchRefresh : FrameRate::Default;
             services_.framerate_changed(framerate_); services_.persist(display_,autosave_); break;

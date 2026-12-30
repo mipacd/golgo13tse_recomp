@@ -1,7 +1,61 @@
 # Desktop release validation
 
-Current release candidate: **0.1.1**. These checks validate packaging and startup;
+Current release candidate: **0.1.2**. These checks validate packaging and startup;
 they do not establish a complete campaign playthrough or full platform parity.
+
+## 0.1.2 pause rendering and VSync
+
+- Original pause CHR splits now occur at rows 64 and 168, including the serial
+  mapper-write settling rows. This removes wrong-bank pixels on row 63 and the
+  white line on rows 166–167. The supplied Act 2 pause state was independently
+  rendered in FCEUX; native and reference foreground masks agree throughout the
+  artwork area (excluding the reference emulator's OSD and masked right edge).
+- Connected death/retry/pause checks compare CPU pixels with independent GPU
+  tile rendering, then save/load and resume with identical continuation/audio.
+- Display settings expose independent VSync On/Off. Match Refresh remains the
+  interpolation preference. A fixed update accumulator controls game speed in
+  every real-time mode; VSync supplies presentation pacing only.
+- V19 settings store VSync explicitly. Older Match Refresh profiles retain their
+  formerly implicit VSync. Menu tests exercise independent toggles, rejected
+  changes, persistence, migration, and 50–360 Hz simulation cadence.
+- Windows: all four focused suites passed (death/retry/pause, refresh, settings,
+  and real SDL input/menu integration). The extracted release ran 120 updates
+  with audio in about two seconds while presenting 239 frames with Match Refresh,
+  demonstrating that extra presentation frames do not advance the game.
+- Linux: the curated source archive built and packaged successfully. The native
+  executable passed its version check and a 120-update audio/display startup run
+  under Xvfb with the supplied ROM.
+- The universal Mac package rebuilt successfully and passed architecture,
+  macOS 11 deployment-target, system-library, executable-permission, and archive
+  checks. Mac runtime testing remains outstanding. All three desktop packages
+  have SHA256 sidecars under `out/packages/`.
+
+## 0.1.1 macOS universal cross-build
+
+`out/packages/Golgo13-0.1.1-macos-universal.tar.gz` and its SHA256 sidecar have
+been generated from the curated source ZIP in Debian WSL. This is a successful
+cross-build and package inspection, not a Mac runtime test.
+
+- Intel `x86_64` and Apple Silicon `arm64` slices are present in one executable.
+  Both Mach-O deployment targets are macOS 11.0.
+- SDL2, FM rendering and GLSL shaders are enabled. SDL and project libraries are
+  linked statically; all 20 dynamic dependencies in each slice are system
+  libraries/frameworks. No external SDL or compiler-runtime dylib is needed.
+- The executable and `Play Golgo 13.command` preserve executable permissions.
+  The 16-file package passes the desktop release-content audit, with no ROM,
+  IPS, extracted game data, SDK or development artifacts included.
+- Toolchain: LLVM/Clang 19.1.7, OSXCross 3.2.2 at commit
+  `76d9dc15fec98fb87ec3dab9701251a8a37f3bd7`, and macOS SDK 13.3 with SHA256
+  `518e35eae6039b3f64e8025f4525c1c43786cc5cf39459d609852faf091e34be`.
+  The matching LLVM Darwin compiler runtime was built and installed in the
+  toolchain. SDK/toolchain sources remain outside the repository/source package.
+- Clang caught a keyboard-scancode narrowing conversion; its explicit cast now
+  matches the controller-binding conversion. The OSXCross rules now use Darwin
+  libtool to create correctly indexed universal libraries.
+
+The package is not Developer ID signed or notarized. Rendering, audio, controller
+input, saving and patch switching still need verification on actual Macs.
+The native Apple-toolchain CI configuration has not been executed here.
 
 ## 0.1.1 graphics corrections
 
@@ -25,7 +79,7 @@ they do not establish a complete campaign playthrough or full platform parity.
 
 See [opening graphics](opening-graphics.md) for the marker provenance and palette
 calibration. Updated packages and SHA256 files are under `out/packages/`.
-The macOS configurations remain unverified on a Mac.
+The macOS package remains unverified at runtime on a Mac.
 
 ## Dependency download validation
 

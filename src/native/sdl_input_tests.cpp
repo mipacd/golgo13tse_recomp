@@ -385,8 +385,19 @@ void refresh_checks(const std::filesystem::path& output,const std::string& asset
         resize();toggle(presenter,pad);require(presenter.match_refresh(),"Match Refresh/VSync setting unavailable");
         std::ifstream file(config);NativeSettings settings;std::string error;
         require(read_native_settings(file,"SDL2",settings,error) && settings.framerate==golgo::host::FrameRate::MatchRefresh,"Refresh mode not saved");
+        file.close(); // Windows must release the reader before atomic preference replacement.
         presenter.present(game.display(),true);presenter.save_frame((output/"refresh-menu-480p.bmp").string());
         const auto press=[&](SDL_GameControllerButton button){pad.button(button,true);presenter.input();pad.button(button,false);presenter.input();};
+        press(SDL_CONTROLLER_BUTTON_DPAD_DOWN);press(SDL_CONTROLLER_BUTTON_DPAD_DOWN); // Display -> VSync.
+        press(SDL_CONTROLLER_BUTTON_A);
+        presenter.present(game.display(),true);presenter.save_frame((output/"vsync-menu-480p.bmp").string());
+        {std::ifstream stored(config);NativeSettings value;
+            require(read_native_settings(stored,"SDL2",value,error) && value.vsync &&
+                value.framerate==golgo::host::FrameRate::MatchRefresh,"Actual VSync menu did not persist independently");}
+        press(SDL_CONTROLLER_BUTTON_A);
+        {std::ifstream stored(config);NativeSettings value;
+            require(read_native_settings(stored,"SDL2",value,error) && !value.vsync &&
+                presenter.match_refresh(),"VSync Off changed Match Refresh or did not persist");}
         press(SDL_CONTROLLER_BUTTON_GUIDE);press(SDL_CONTROLLER_BUTTON_GUIDE);presenter.input();
         require(!presenter.game_paused(),"Refresh menu did not resume");
         pad.button(SDL_CONTROLLER_BUTTON_A,true);presenter.input();pad.button(SDL_CONTROLLER_BUTTON_A,false);presenter.input();
