@@ -34,8 +34,8 @@ bool NativeInputMenu::restore_preferences(const NativeSettings& settings) {
     menu_.restore_gameplay(settings.difficulty,false);
     health_bar_changed(settings.health_bar);
     screen_fill_changed(settings.screen_fill);
-    aspect_changed(host_.aspect_available() ? settings.aspect : AspectRatio::Native);
-    host_.set_maze_resolution(settings.maze_resolution);
+    aspect_changed(host_.aspect_available() && static_cast<unsigned>(settings.aspect)<host_.aspect_ratio_count() ? settings.aspect : AspectRatio::Native);
+    host_.set_maze_resolution(static_cast<unsigned>(settings.maze_resolution)<host_.maze_resolution_modes() ? settings.maze_resolution : MazeRenderResolution::Standard480);
     const bool maze_enabled=host_.maze_3d_available() && host_.set_maze_3d(settings.maze_3d,error) && settings.maze_3d;
     menu_.restore_maze_render(maze_enabled,host_.maze_resolution_value());
     if(host_.framerate_available())framerate_changed(settings.framerate);

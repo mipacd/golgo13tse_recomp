@@ -13,5 +13,7 @@
 - Dreamcast release work is **TODO/deferred**: scrolling seams, missing/wrong
   cutscene blocks, trap performance and pending r6 physical tests. Preserve the
   `docs/dreamcast-*` diagnostics. The existing CDI is not an accepted release.
-- Vita, 3DS, Switch and Win98/32-bit releases remain TODO; they are outside the
-  initial desktop CI matrix and are not advertised as verified builds.
+- The console builder supports Dreamcast and Vita. Vita native/16:9 gameplay has
+  passed hardware testing near 60 FPS; 3D mazes are disabled on Vita. Dreamcast
+  retains the rendering/performance limitations above.
+- 3DS, Switch and Win98/32-bit releases remain TODO.

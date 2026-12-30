@@ -120,4 +120,9 @@ void SideScrollFrame::append_sprites(const NativeCartridgeImage& assets,const Na
 void SideScrollFrame::complete() {
     ready_ = !bands_.empty() && bands_.front().first_row == 0 && bands_.back().end_row == 240;
 }
+bool SideScrollFrame::extended_ready() const noexcept {
+    return ready_ && !bands_.empty() && std::all_of(bands_.begin(),bands_.end(),[&](const auto& band){
+        return band.background_valid && band.view.layout.extended && band.view.layout.width==bands_.front().view.layout.width;
+    });
+}
 } // namespace golgo13::native

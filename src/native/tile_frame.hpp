@@ -59,5 +59,9 @@ private:
     bool ready_=false;
     bool capture_sprite_layers_=false;
 };
+// Rare native fallback for a frame that mixes extended and native bands.
+// Mapping, priority and per-band palette changes are already captured here.
+void raster_native_tiles(const TileFrame&,const std::vector<std::uint8_t>& chr,
+    std::array<std::uint16_t,256*240>& pixels);
 
 } // namespace golgo13::native

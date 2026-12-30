@@ -52,6 +52,8 @@ public:
     void complete();
     bool ready() const noexcept { return ready_; }
     const std::vector<SideScrollBand>& bands() const noexcept { return bands_; }
+    const TileFrame& native_frame() const noexcept {return sprites_.native_frame();}
+    bool extended_ready() const noexcept;
 private:
     golgo::host::AspectRatio aspect_;
     bool ready_ = false;

@@ -12,7 +12,7 @@ def forbidden_source(name):
     path = PurePosixPath(name.replace('\\', '/'))
     if any(p in {'vendor', '_deps', '.local', '_internal'} for p in path.parts):
         return True
-    if any(p.lower().startswith(('sdl2-', 'ymfm-', 'stb-', 'console_video-')) for p in path.parts):
+    if any(p.lower().startswith(('sdl2-', 'sdl2_vita-', 'ymfm-', 'stb-', 'console_video-')) for p in path.parts):
         return True
     if path.parts and (path.parts[0] in {'out', 'dist', 'build', 'dependencies'} or path.parts[0].startswith(('build-', 'recompiled'))):
         return True

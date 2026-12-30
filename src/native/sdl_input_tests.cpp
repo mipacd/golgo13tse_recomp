@@ -2,6 +2,7 @@
 #include "sdl_presenter.hpp"
 #include "settings_profile.hpp"
 #include "input_profile.hpp"
+#include "sdl_input_defaults.hpp"
 #include "capture_fixture.hpp"
 #include <SDL.h>
 #ifdef _WIN32
@@ -19,6 +20,16 @@
 using namespace golgo13::native;
 namespace {
 void require(bool b,const char* why){if(!b)throw std::runtime_error(std::string(why)+": "+SDL_GetError());}
+void vita_defaults(){
+    const auto defaults=sdl_input_defaults(true);
+    require(defaults.controller[0]==InputBinding{BindingKind::Button,SDL_CONTROLLER_BUTTON_A} &&
+        defaults.controller[1]==InputBinding{BindingKind::Button,SDL_CONTROLLER_BUTTON_B},"Vita NES defaults are not Cross/Circle");
+    auto old=sdl_input_defaults(false);migrate_vita_input(old);
+    require(old.devices==InputDevices::Controller && old.controller[1]==defaults.controller[1] && old.controller[8]==defaults.controller[8],"Vita legacy Square/Guide defaults did not migrate");
+    old.controller[1]={BindingKind::Button,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER};migrate_vita_input(old);
+    require(old.controller[1].code==SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,"Vita migration replaced a custom B binding");
+    require(sdl_input_defaults(false).controller[1].code==SDL_CONTROLLER_BUTTON_X,"Vita defaults changed desktop controls");
+}
 std::vector<std::uint8_t> load(const std::string& name) {
     std::ifstream s(name,std::ios::binary);require(bool(s),"Missing test assets");
     return {std::istreambuf_iterator<char>(s),std::istreambuf_iterator<char>()};
@@ -725,7 +736,7 @@ void shader_checks(const std::filesystem::path& output,const std::string& assets
 #endif
 int main(int argc,char** argv) {
 #if SDL_VERSION_ATLEAST(2,24,0)
-    try {require(argc==3 || argc==4,"Expected output, assets and optional external IPS fixture");
+    try {vita_defaults();require(argc==3 || argc==4,"Expected output, assets and optional external IPS fixture");
         if(argc==4 && std::string(argv[3])=="--refresh-only"){
             std::filesystem::create_directories(argv[1]);refresh_checks(argv[1],argv[2]);return 0;
         }

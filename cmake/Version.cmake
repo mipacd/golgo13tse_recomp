@@ -1,1 +1,1 @@
-set(GOLGO_VERSION "0.1.2")
+set(GOLGO_VERSION "0.1.3")

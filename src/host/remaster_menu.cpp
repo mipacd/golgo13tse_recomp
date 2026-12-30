@@ -236,7 +236,8 @@ void RemasterMenu::input(MenuInput input) {
             return;
         }
         if (page_ == Page::Graphics && selected_ == 3) {
-            maze_resolution_=static_cast<MazeRenderResolution>((static_cast<int>(maze_resolution_)+(input==MenuInput::Left ? 3 : 1))%4);
+            const unsigned modes=std::clamp(services_.maze_resolution_modes(),1u,4u);
+            maze_resolution_=static_cast<MazeRenderResolution>((static_cast<unsigned>(maze_resolution_)+(input==MenuInput::Left ? modes-1 : 1))%modes);
             services_.maze_resolution_changed(maze_resolution_);services_.persist(display_,autosave_);return;
         }
         if (page_ == Page::Graphics && selected_ == 0) {

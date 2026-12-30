@@ -24,6 +24,7 @@ std::array<std::uint16_t,32> band_colors(const NativePpuMemoryState& memory,std:
 
 void FrameDevices::begin_frame() {
     rendered_rows_=0;
+    native_pixels_skipped_=false;native_raster_rows_=0;
     health_bar_.begin();
     if(tile_output_)tile_output_->begin();
     if(sidescroll_output_)sidescroll_output_->begin();
@@ -36,8 +37,9 @@ void FrameDevices::set_tile_output(TileFrame* output,bool retain_pixels) {
     if(!output && !retain_pixels)throw std::invalid_argument("Missing native tile output");
     tile_output_=output;retain_pixels_=retain_pixels;
 }
-void FrameDevices::set_sidescroll_output(SideScrollFrame* output) {
+void FrameDevices::set_sidescroll_output(SideScrollFrame* output,bool retain_native_pixels) {
     sidescroll_output_=output;
+    retain_sidescroll_pixels_=retain_native_pixels;
     if(output)output->invalidate();
 }
 
@@ -151,6 +153,11 @@ void FrameDevices::draw_rows(const NativeMemoryBus& bus,unsigned end,unsigned so
             rendered_rows_,end,source_first_row,source,edges);
     }
     if(!retain_pixels_){rendered_rows_=end;return;}
+    if(!retain_sidescroll_pixels_ && sidescroll_output_ && !sidescroll_output_->bands().empty()){
+        const auto& band=sidescroll_output_->bands().back();
+        if(band.background_valid && band.view.layout.extended){native_pixels_skipped_=true;rendered_rows_=end;return;}
+    }
+    native_raster_rows_+=end-rendered_rows_;
     for (unsigned y=rendered_rows_;y<end;++y) {
         auto* row_background=background_.data()+y*width;
         auto* row_pixels=pixels_.data()+y*width;
@@ -198,6 +205,14 @@ void FrameDevices::finish_frame(const NativeMemoryBus& bus) {
     draw_rows(bus,height);
     if(tile_output_)tile_output_->complete();
     if(sidescroll_output_)sidescroll_output_->complete();
+    if(native_pixels_skipped_ && sidescroll_output_ && !sidescroll_output_->extended_ready())rebuild_native_pixels();
+}
+void FrameDevices::rebuild_native_pixels(){
+    // Mixed transition bands need a native fallback. Reconstruct from the
+    // already captured commands; never replay game logic or apply a final
+    // frame's palette/CHR mapping to earlier display bands.
+    raster_native_tiles(sidescroll_output_->native_frame(),scenery_assets_->character_data(),pixels_);
+    native_pixels_skipped_=false;native_raster_rows_=height;
 }
 
 void FrameDevices::draw_sprites(const NativeMemoryBus& bus,unsigned begin,unsigned end,const SceneryEdges* edges) {
@@ -270,9 +285,9 @@ void FrameRuntime::set_tile_output(TileFrame* output,bool retain_pixels) {
     devices_.set_tile_output(output,retain_pixels);
     tile_output_=output;retain_pixels_=retain_pixels;
 }
-void FrameRuntime::set_sidescroll_output(SideScrollFrame* output) {
+void FrameRuntime::set_sidescroll_output(SideScrollFrame* output,bool retain_native_pixels) {
     if(updating_)throw std::logic_error("Display capture change during native update");
-    sidescroll_output_=output;devices_.set_sidescroll_output(output);
+    sidescroll_output_=output;retain_sidescroll_pixels_=retain_native_pixels;devices_.set_sidescroll_output(output,retain_native_pixels);
 }
 InputFrame FrameInputSource::sample() {
     poll_controllers(bus_);
@@ -351,7 +366,7 @@ void FrameRuntime::reset() {
     audio_presentation_.reset();
     devices_=FrameDevices{};
     devices_.set_tile_output(tile_output_,retain_pixels_);
-    devices_.set_sidescroll_output(sidescroll_output_);
+    devices_.set_sidescroll_output(sidescroll_output_,retain_sidescroll_pixels_);
     if(tile_output_)tile_output_->begin();
     devices_.configure_audio(rate);
     const NativeMemoryState memory{};

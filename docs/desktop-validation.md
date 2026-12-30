@@ -1,7 +1,28 @@
 # Desktop release validation
 
-Current release candidate: **0.1.2**. These checks validate packaging and startup;
+Current release candidate: **0.1.3**. These checks validate packaging and startup;
 they do not establish a complete campaign playthrough or full platform parity.
+
+## 0.1.3 console builder and Vita validation
+
+- The standalone Linux/WSL console builder supports Dreamcast and PS Vita with
+  pinned container toolchains and dependency hashes. Users supply their own ROM
+  and optional IPS; the release distributes the builder rather than game data.
+- PS Vita hardware testing confirmed the integer-resolution GPU canvas removes
+  the reported vertical seams. Across 136 diagnostic reports, sustained widescreen
+  ground gameplay measured 59.0?59.9 FPS; aerial and underwater gameplay measured
+  59.9 FPS. No renderer errors were recorded. One early mixed menu/gameplay
+  interval measured 43 FPS; these interval statistics do not measure every frame.
+- Vita batches scene tiles once, scales the finished canvas once, and skips the
+  unused native software raster on extended frames. Independent GPU/CPU picture
+  comparisons include 960x544 scaling and verify that presentation does not alter
+  game saves. Native fallback, display, input, settings and save checks passed.
+- Vita defaults NES A/B to Cross/Circle and restricts settings to its capabilities:
+  Native/16:9, Mono/Stereo, no GLSL filters, no FM audio and no 3D mazes. Release
+  builds omit the performance logger and framebuffer sampler; error-only logging
+  remains available. Indexed LiveArea images are checked before VPK completion.
+- macOS runtime testing, signing and notarization remain outstanding. Dreamcast
+  retains its documented hardware rendering/performance limitations.
 
 ## 0.1.2 pause rendering and VSync
 

@@ -4,6 +4,16 @@
 
 namespace golgo13::native {
 using namespace decomp;
+void raster_native_tiles(const TileFrame& frame,const std::vector<std::uint8_t>& chr,std::array<std::uint16_t,256*240>& pixels){
+    for(const auto& band:frame.bands()){
+        for(unsigned y=band.first_row;y<band.end_row;++y)std::fill_n(pixels.data()+y*256,256,band.colors[0]);
+        for(const auto& q:band.quads)for(unsigned y=0;y<q.height;++y)for(unsigned x=0;x<q.width;++x){
+            const unsigned at=q.tile*16+q.source_y+y,bit=q.flip_x ? q.source_x+x : 7-q.source_x-x;
+            const unsigned color=((chr[at]>>bit)&1)|(((chr[at+8]>>bit)&1)<<1);
+            if(color || q.palette<4)pixels[(q.y+y)*256+q.x+x]=band.colors[color ? q.palette*4+color : 0];
+        }
+    }
+}
 namespace {
 constexpr auto first_bit_index=[] {
     std::array<unsigned,32> table{};

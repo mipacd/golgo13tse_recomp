@@ -72,6 +72,7 @@ public:
     virtual bool maze_3d_changed(bool, std::string& error) { error="HARDWARE BACKEND UNAVAILABLE";return false; }
     virtual void maze_resolution_changed(MazeRenderResolution) {}
     virtual bool maze_resolution_available() const {return true;}
+    virtual unsigned maze_resolution_modes() const {return 4;}
     virtual void vibration_changed(bool enabled) = 0;
     virtual bool vibration_available() const {return true;}
     virtual std::string vibration_unavailable_label() const {return "NO RUMBLE PACK";}

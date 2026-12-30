@@ -3,6 +3,9 @@
 #include "rom_loader.hpp"
 #include "display_palette.hpp"
 #include "wave_file.hpp"
+#ifdef GOLGO_PLATFORM_VITA
+#include "vita_platform.hpp"
+#endif
 #ifdef GOLGO_NATIVE_SDL
 #include "sdl_presenter.hpp"
 #include <SDL.h>
@@ -64,22 +67,32 @@ int main(int argc,char** argv) {
         }
         if(!assets.empty() && !rom_path.empty())throw std::runtime_error("Choose either --rom or --assets.");
         diagnostic=diagnostic || demo || !image.empty() || !trace.empty() || !wav_path.empty();
+#ifdef GOLGO_PLATFORM_VITA
+        golgo13::native::vita::initialize();
+        std::filesystem::path executable_directory="app0:/";
+#else
         std::filesystem::path executable_directory=std::filesystem::absolute(argv[0]).parent_path();
+#endif
 #ifdef GOLGO_NATIVE_SDL
         SDL_SetMainReady();
         if(char* base=SDL_GetBasePath()){executable_directory=std::filesystem::u8path(base);SDL_free(base);}
         if(!diagnostic && !explicit_window){window=true;realtime=true;if(!explicit_frames)frames=0;}
 #endif
+#ifdef GOLGO_PLATFORM_VITA
+        const auto data=std::make_shared<const golgo13::decomp::NativeCartridgeImage>(load("app0:/prg.bin"),load("app0:/chr.bin"));
+#else
         const auto data=!assets.empty() ?
             std::make_shared<const golgo13::decomp::NativeCartridgeImage>(load(assets+"/prg.bin"),load(assets+"/chr.bin")) :
             golgo13::native::load_cartridge_rom(rom_path.empty() ? golgo13::native::find_cartridge_rom(executable_directory) : std::filesystem::u8path(rom_path));
+#endif
 #ifdef GOLGO_NATIVE_SDL
         std::unique_ptr<golgo13::native::SdlPresenter> presenter;
         if(window)presenter=std::make_unique<golgo13::native::SdlPresenter>(hidden,realtime,input_path);
 #else
         if(window || realtime)throw std::runtime_error("This build has no SDL host; configure GOLGO_NATIVE_SDL=ON");
 #endif
-        golgo13::native::FrameRuntime game(data);game.reset();
+        auto runtime=std::make_unique<golgo13::native::FrameRuntime>(data);
+        auto& game=*runtime;game.reset();
 #ifdef GOLGO_NATIVE_SDL
         if(presenter)presenter->attach_game(game);
 #endif
@@ -153,6 +166,9 @@ int main(int argc,char** argv) {
         if(wav)wav->finish();
         return 0;
     } catch(const std::exception& error) {
+#ifdef GOLGO_PLATFORM_VITA
+        golgo13::native::vita::log("[fatal] %s\n",error.what());
+#endif
         std::fprintf(stderr,"%s\n",error.what());
 #ifdef GOLGO_NATIVE_SDL
         if(window && !hidden)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Golgo 13",error.what(),nullptr);

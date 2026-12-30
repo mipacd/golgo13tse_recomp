@@ -15,6 +15,14 @@ target, and is not a desktop dependency.
 An installed SDL2 development package can be selected explicitly with
 `-DGOLGO_FETCH_SDL2=OFF` for a development build.
 
+Vita uses its own `sdl2_vita` pin: upstream SDL2 commit
+`2956d55797751e9f032a9869ba4461532309cb48` (SDL 2.33 development branch),
+which fixes GXM drawing with clipping disabled. The desktop SDL2 2.32.10 pin
+is separate. Vita requires the source-built dependency and verifies that the
+fix is present during configuration; it never falls back to an SDK copy that
+could still have the black-screen bug. See the
+[upstream fix](https://discourse.libsdl.org/t/sdl-sdl-render-vita-gxm-c-fixed-the-black-screen-due-to-zero-cliprect/66096).
+
 Each download has a fixed release or full commit ID, an archive layout and a
 SHA256 pin. Cached archives are checked again before use. No floating branch
 or latest-version lookup is used by the build. `dependencies.json` is the single
@@ -29,8 +37,10 @@ cmake --build --preset linux --parallel 3
 ```
 
 The prefetch script defaults to desktop dependencies. For other development
-targets, set `-DGOLGO_DEPENDENCY_SET=console` or `all` before `-P`.
-Python is not required to fetch or build the game.
+targets, set `-DGOLGO_DEPENDENCY_SET=console`, `vita` or `all` before `-P`.
+The `vita` set fetches only its SDL2 source; `console` includes both supported
+console dependencies. Python is not required for the fetch step; Vita packaging
+uses Python's standard library for launcher images and package validation.
 
 The default cache is `out/dependencies/`, containing verified archives and
 extracted source directories. You can copy its `archives/` directory to another
@@ -40,7 +50,7 @@ to both prefetch and configure commands. Caches inside the project must stay
 under ignored `out/`; outside-project caches are also supported.
 
 Individual pre-downloaded archives can be supplied as `GOLGO_SDL2_ARCHIVE`,
-`GOLGO_YMFM_ARCHIVE`, `GOLGO_STB_ARCHIVE` or `GOLGO_CONSOLE_VIDEO_ARCHIVE`.
+`GOLGO_SDL2_VITA_ARCHIVE`, `GOLGO_YMFM_ARCHIVE`, `GOLGO_STB_ARCHIVE` or `GOLGO_CONSOLE_VIDEO_ARCHIVE`.
 They must match the manifest hashes. Missing offline inputs and hash mismatches
 fail configuration with the affected archive identified. A failed checksum is
 not accepted as a usable cache entry.

@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 tools/source_policy.py --require-git
       - run: python3 tools/test_source_policy.py
+      - run: python3 tools/test_console_builder.py
+      - run: python3 tools/test_vita_packaging.py
       - run: python3 tools/verify_dependency_policy.py --require-git
       - run: python3 tools/test_dependency_policy.py
       - run: python3 tools/package_desktop_source.py

@@ -57,6 +57,8 @@
 /tools/desktop/*
 !/tools/dreamcast/
 /tools/dreamcast/*
+!/tools/vita/
+/tools/vita/*
 !/packaging/licenses/gcc/
 /packaging/licenses/gcc/*
 
@@ -76,6 +78,7 @@
 !/docs/opening-graphics.md
 !/docs/release-todo.md
 !/docs/repository-content.md
+!/docs/vita-builds.md
 !/extract_assets.py
 !/packaging/Play Golgo 13.command
 !/packaging/README.txt
@@ -85,6 +88,8 @@
 !/packaging/licenses/gcc/README
 !/packaging/licenses/gcc/winpthreads.txt
 !/source-files.json
+!/src/platform/vita/template.xml
+!/tools/build-consoles.py
 !/tools/build-dreamcast-native.ps1
 !/tools/build-dreamcast-tile-probe.ps1
 !/tools/build-dreamcast-video-probe.ps1
@@ -117,12 +122,18 @@
 !/tools/native_save_probe.cpp
 !/tools/native_stock_maze_probe.cpp
 !/tools/native_water_navigation_probe.cpp
+!/tools/package_console_builder.py
 !/tools/package_desktop_source.py
 !/tools/source_policy.py
+!/tools/test_console_builder.py
 !/tools/test_dependency_policy.py
 !/tools/test_source_policy.py
+!/tools/test_vita_packaging.py
 !/tools/verify_dependency_policy.py
 !/tools/verify_desktop_release.py
+!/tools/vita/build.sh
+!/tools/vita/create_livearea.py
+!/tools/vita/verify_package.py
 
 # Generated/private directories and third-party implementations.
 **/vendor/

@@ -16,7 +16,8 @@ class DependencyPolicyTests(unittest.TestCase):
     def test_paths(self):
         for path in ('vendor/stb/stb_image.h', 'out/dependencies/sources/code.cpp',
                      'build-native/_deps/code.cpp', 'src/vendor/foo.cpp', 'include/ymfm_opn.h',
-                     'cache/sources/sdl2-2.32.10/src/video.c', 'cache/archives/stb-013ac3.tar.gz'):
+                     'cache/sources/sdl2-2.32.10/src/video.c', 'cache/archives/stb-013ac3.tar.gz',
+                     'cache/sources/sdl2_vita-2956d557/src/video.c'):
             self.assertTrue(forbidden_source(path), path)
         for path in ('dependencies.json', 'cmake/Dependencies.cmake',
                      'src/platform/dreamcast/video_module.c', 'packaging/licenses/gcc/COPYING3'):
@@ -43,6 +44,25 @@ class DependencyPolicyTests(unittest.TestCase):
             (root/'.gitignore').write_text('vendor/\n')
             with self.assertRaisesRegex(ValueError, 'are tracked'):
                 check_index(root, required=True)
+
+    @unittest.skipUnless(shutil.which('cmake'), 'CMake unavailable')
+    def test_vita_offline_requires_its_own_verified_archive(self):
+        vita=json.loads((ROOT/'dependencies.json').read_text())['dependencies']['sdl2_vita']
+        with tempfile.TemporaryDirectory() as folder:
+            cache=Path(folder)/'cache'
+            command=['cmake','-DGOLGO_DEPENDENCIES_OFFLINE=ON','-DGOLGO_DEPENDENCY_SET=vita',
+                     f'-DGOLGO_DEPENDENCY_CACHE={cache.as_posix()}','-P','tools/fetch-dependencies.cmake']
+            options={'cwd':ROOT,'capture_output':True,'text':True}
+            if os.name=='nt':options['creationflags']=subprocess.CREATE_NO_WINDOW
+            missing=subprocess.run(command,**options)
+            self.assertNotEqual(missing.returncode,0)
+            self.assertIn('Offline dependency missing',missing.stderr)
+            self.assertIn('sdl2_vita-',missing.stderr)
+            (cache/'archives').mkdir(exist_ok=True)
+            (cache/'archives'/f'sdl2_vita-{vita["revision"]}.tar.gz').write_bytes(b'wrong source')
+            invalid=subprocess.run(command,**options)
+            self.assertNotEqual(invalid.returncode,0)
+            self.assertIn('SHA256 mismatch for cached sdl2_vita',invalid.stderr)
 
     @unittest.skipUnless(shutil.which('cmake'), 'CMake unavailable')
     def test_offline_missing_and_bad_hash(self):

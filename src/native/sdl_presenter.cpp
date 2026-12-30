@@ -11,6 +11,12 @@
 #include "sdl_maze_renderer.hpp"
 #include "sdl_sidescroll_renderer.hpp"
 #include "sdl_texture_history.hpp"
+#include "host_capabilities.hpp"
+#include "sdl_input_defaults.hpp"
+#include "sdl_renderer_setup.hpp"
+#ifdef GOLGO_PLATFORM_VITA
+#include "vita_platform.hpp"
+#endif
 #ifdef GOLGO_NATIVE_SHADERS
 #include "sdl_shader_renderer.hpp"
 #endif
@@ -25,16 +31,7 @@
 namespace golgo13::native {
 namespace {
 InputProfile defaults() {
-    InputProfile p;
-    constexpr SDL_Scancode keys[]{SDL_SCANCODE_Z,SDL_SCANCODE_X,SDL_SCANCODE_RSHIFT,SDL_SCANCODE_RETURN,
-        SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_ESCAPE};
-    constexpr SDL_GameControllerButton buttons[]{SDL_CONTROLLER_BUTTON_A,SDL_CONTROLLER_BUTTON_X,
-        SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_START,SDL_CONTROLLER_BUTTON_DPAD_UP,
-        SDL_CONTROLLER_BUTTON_DPAD_DOWN,SDL_CONTROLLER_BUTTON_DPAD_LEFT,SDL_CONTROLLER_BUTTON_DPAD_RIGHT,SDL_CONTROLLER_BUTTON_GUIDE};
-    for(unsigned i=0;i<9;++i){p.keys[i]={BindingKind::Key,static_cast<std::uint16_t>(keys[i])};p.controller[i]={BindingKind::Button,static_cast<std::uint16_t>(buttons[i])};}
-    p.controller[9]={BindingKind::AxisPositive,SDL_CONTROLLER_AXIS_TRIGGERRIGHT};
-    p.keys[10]={BindingKind::Key,SDL_SCANCODE_TAB};p.controller[10]={BindingKind::Button,SDL_CONTROLLER_BUTTON_LEFTSTICK};
-    return p;
+    return sdl_input_defaults(!host_capabilities().keyboard);
 }
 }
 struct SdlPresenter::Impl : NativeMenuHost {
@@ -94,7 +91,13 @@ struct SdlPresenter::Impl : NativeMenuHost {
     MappedInput sampled_input{};
     std::uint16_t pending_buttons=0;
     struct WindowPlacement {int x=0,y=0,width=960,height=720;bool maximized=false,valid=false;} placement;
-    bool window_modes_available() const override {return window!=nullptr;}
+    bool window_modes_available() const override {return window && host_capabilities().window_modes;}
+    std::string display_setting_name() const override {return host_capabilities().window_modes ? "WINDOW MODE" : "DISPLAY";}
+    std::string display_label(golgo::host::DisplayMode mode) const override {
+        if(!host_capabilities().window_modes)return "960 X 544";
+        return NativeMenuHost::display_label(mode);
+    }
+    unsigned aspect_ratio_count() const override {return host_capabilities().aspects;}
     golgo::host::DisplayMode window_mode() const override {
         const auto flags=SDL_GetWindowFlags(window);
         return (flags&SDL_WINDOW_FULLSCREEN_DESKTOP)==SDL_WINDOW_FULLSCREEN_DESKTOP ? golgo::host::DisplayMode::Borderless :
@@ -111,11 +114,17 @@ struct SdlPresenter::Impl : NativeMenuHost {
     }
     int canvas_width() const {return aspect==golgo::host::AspectRatio::Native ? 320 : aspect==golgo::host::AspectRatio::Wide16x9 ? 427 : 560;}
     void blit(){
-        SDL_RenderSetLogicalSize(renderer,canvas_width(),240);
-        SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
+        int logical_w=0,logical_h=0;SDL_RenderGetLogicalSize(renderer,&logical_w,&logical_h);
+        if(logical_w!=canvas_width() || logical_h!=240)SDL_RenderSetLogicalSize(renderer,canvas_width(),240);
+        const bool direct=host_capabilities().direct_widescreen && aspect!=golgo::host::AspectRatio::Native &&
+            game && !failed && !menu->view().open() && !menu->map_open();
+        if(direct)displayed_wide=wide_renderer->draw_to_window(wide_frame,game->active_assets(),game->display().health_bar().rectangles());
         const SDL_FRect pane{(canvas_width()-320)/2.f,0,320,240};
         const SDL_FRect destination=displayed_wide ? SDL_FRect{0,0,float(canvas_width()),240} : pane;
-        if(SDL_RenderCopyF(renderer,displayed_texture ? displayed_texture : texture,nullptr,&destination)!=0)throw std::runtime_error(SDL_GetError());
+        if(!direct || !displayed_wide){
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
+            if(SDL_RenderCopyF(renderer,displayed_texture ? displayed_texture : texture,nullptr,&destination)!=0)throw std::runtime_error(SDL_GetError());
+        }
         if(game && aspect!=golgo::host::AspectRatio::Native && !failed && !menu->view().open() && !menu->map_open() &&
             menu->view().maze_map_display()==golgo::host::MazeMapDisplay::Sidebar && !challenge_active()){
             const auto* run=game->maze_run_selection();
@@ -174,10 +183,10 @@ struct SdlPresenter::Impl : NativeMenuHost {
     }
     bool aspect_available() const override {return wide_renderer && wide_renderer->stats().supported;}
     bool set_aspect(golgo::host::AspectRatio value,std::string& error) override {
-        if(static_cast<unsigned>(value)>2 || (value!=golgo::host::AspectRatio::Native && !aspect_available())){error="WIDESCREEN REQUIRES HARDWARE RENDERING";return false;}
+        if(static_cast<unsigned>(value)>=aspect_ratio_count() || (value!=golgo::host::AspectRatio::Native && !aspect_available())){error="ASPECT RATIO UNAVAILABLE";return false;}
         if(game && !game->configure_actor_viewport(static_cast<decomp::ViewportAspect>(value))){error="NATIVE UPDATE IN PROGRESS";return false;}
         aspect=value;wide_frame.set_aspect(value);
-        if(game)game->set_sidescroll_output(value==golgo::host::AspectRatio::Native ? nullptr : &wide_frame);
+        if(game)game->set_sidescroll_output(value==golgo::host::AspectRatio::Native ? nullptr : &wide_frame,!host_capabilities().direct_widescreen);
         invalidate_presentation();return true;
     }
     bool rebuild_texture(std::string& error) {
@@ -227,7 +236,7 @@ struct SdlPresenter::Impl : NativeMenuHost {
         if(hidden)SDL_HideWindow(window);
         refresh_display();invalidate_presentation();return false;
     }
-    bool framerate_available() const override {return true;}
+    bool framerate_available() const override {return host_capabilities().match_refresh;}
     bool vsync_available() const override {return vsync_supported;}
     bool set_vsync(bool enabled,std::string& error) override {
         if(enabled && !vsync_supported){error="VSYNC UNAVAILABLE";return false;}
@@ -269,7 +278,8 @@ struct SdlPresenter::Impl : NativeMenuHost {
         frame.health_bar().paint(pixels);
         if(game){run_overlay.update(*game,false);run_overlay.paint(pixels);}
     }
-    bool keyboard_available() const override {return true;}
+    bool keyboard_available() const override {return host_capabilities().keyboard;}
+    unsigned audio_channel_modes() const override {return host_capabilities().audio_layouts;}
     bool audio_channels_available() const override {return audio!=0;}
     bool audio_rendering_available() const override {return FrameRuntime::fm_audio_available();}
     bool set_audio_rendering(golgo::host::AudioRendering mode,std::string& error) override {
@@ -281,8 +291,9 @@ struct SdlPresenter::Impl : NativeMenuHost {
     bool maze_turn_audio_available() const override {return game!=nullptr;}
     bool health_bar_available() const override {return game!=nullptr;}
     bool screen_fill_available() const override {return game!=nullptr;}
-    bool maze_3d_available() const override {return maze_renderer && maze_renderer->stats().supported;}
+    bool maze_3d_available() const override {return host_capabilities().maze_3d && maze_renderer && maze_renderer->stats().supported;}
     bool maze_resolution_available() const override {return maze_3d_available();}
+    unsigned maze_resolution_modes() const override {return host_capabilities().maze_resolutions;}
     golgo::host::MazeRenderResolution maze_resolution_value() const override {return maze_resolution;}
     bool set_maze_3d(bool enabled,std::string& error) override {
         if(enabled && !maze_3d_available()){error="3D MAZES REQUIRE HARDWARE RENDERING";return false;}
@@ -291,7 +302,7 @@ struct SdlPresenter::Impl : NativeMenuHost {
         invalidate_presentation();return true;
     }
     void set_maze_resolution(golgo::host::MazeRenderResolution value) override {
-        maze_resolution=value;invalidate_presentation();
+        maze_resolution=static_cast<unsigned>(value)<maze_resolution_modes() ? value : golgo::host::MazeRenderResolution::Standard480;invalidate_presentation();
     }
     bool maze_wall_memory_available() const override {return game!=nullptr;}
     bool maze_map_available() const override {return game!=nullptr;}
@@ -315,7 +326,7 @@ struct SdlPresenter::Impl : NativeMenuHost {
         return true;
     }
     bool set_audio_channels(golgo::host::AudioChannels layout,std::string& error) override {
-        if(static_cast<unsigned>(layout)>3 || !audio){error="OUTPUT DEVICE UNAVAILABLE";return false;}
+        if(static_cast<unsigned>(layout)>=audio_channel_modes() || !audio){error="OUTPUT DEVICE UNAVAILABLE";return false;}
         if(layout==channel_layout)return true;
         const auto old=audio_format;
         SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);audio=0;
@@ -426,6 +437,12 @@ struct SdlPresenter::Impl : NativeMenuHost {
             return label && *label ? label : "KEY "+std::to_string(binding.code);
         case BindingKind::Button:
             switch(binding.code) {
+#ifdef GOLGO_PLATFORM_VITA
+            case SDL_CONTROLLER_BUTTON_A:return "CROSS";
+            case SDL_CONTROLLER_BUTTON_B:return "CIRCLE";
+            case SDL_CONTROLLER_BUTTON_X:return "SQUARE";
+            case SDL_CONTROLLER_BUTTON_Y:return "TRIANGLE";
+#endif
             case SDL_CONTROLLER_BUTTON_DPAD_UP:return "DPAD UP";
             case SDL_CONTROLLER_BUTTON_DPAD_DOWN:return "DPAD DOWN";
             case SDL_CONTROLLER_BUTTON_DPAD_LEFT:return "DPAD LEFT";
@@ -485,11 +502,20 @@ struct SdlPresenter::Impl : NativeMenuHost {
 };
 SdlPresenter::SdlPresenter(bool hidden,bool sound,const std::string& input_path,const std::string& content_path,const std::string& shader_path):impl_(std::make_unique<Impl>()) {
     SDL_SetMainReady();
+#ifdef GOLGO_PLATFORM_VITA
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER,"VITA gxm");
+    if(!enable_sdl_frame_batching())throw std::runtime_error("Vita requires SDL frame batching");
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"0");
+    SDL_LogSetOutputFunction([](void*,int category,SDL_LogPriority priority,const char* message){
+        if(priority>=SDL_LOG_PRIORITY_ERROR)vita::log("[SDL %d/%d] %s\n",category,int(priority),message);
+    },nullptr);
+#endif
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_TIMER)!=0)throw std::runtime_error(SDL_GetError());
     auto& p=*impl_;
     p.paced=sound;p.hidden=hidden;
     p.window=SDL_CreateWindow("Golgo 13: Top Secret Episode",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
-        960,720,(hidden ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN)|SDL_WINDOW_RESIZABLE);
+        960,host_capabilities().window_modes ? 720 : 544,(hidden ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN)|
+        (host_capabilities().window_modes ? SDL_WINDOW_RESIZABLE : SDL_WINDOW_FULLSCREEN));
     if(!p.window)throw std::runtime_error(SDL_GetError());
 #ifdef GOLGO_NATIVE_SHADERS
     // Prefer the interoperable backend unless the user explicitly chose one.
@@ -500,12 +526,12 @@ SdlPresenter::SdlPresenter(bool hidden,bool sound,const std::string& input_path,
     }
 #endif
     if(!p.renderer)p.renderer=SDL_CreateRenderer(p.window,-1,SDL_RENDERER_ACCELERATED);
-    if(!p.renderer)p.renderer=SDL_CreateRenderer(p.window,-1,SDL_RENDERER_SOFTWARE);
+    if(!p.renderer && host_capabilities().window_modes)p.renderer=SDL_CreateRenderer(p.window,-1,SDL_RENDERER_SOFTWARE);
     if(!p.renderer)throw std::runtime_error(SDL_GetError());
 #ifdef GOLGO_NATIVE_SHADERS
     p.shader_renderer=std::make_unique<SdlShaderRenderer>(p.renderer);
 #endif
-    p.maze_renderer=std::make_unique<SdlMazeRenderer>(p.renderer);
+    if(host_capabilities().maze_3d)p.maze_renderer=std::make_unique<SdlMazeRenderer>(p.renderer);
     p.wide_renderer=std::make_unique<SdlSideScrollRenderer>(p.renderer);
     p.wide_history=std::make_unique<SdlTextureHistory>(p.renderer);
     // Software is allowed for the original tile image. No software 3D path is
@@ -519,6 +545,10 @@ SdlPresenter::SdlPresenter(bool hidden,bool sound,const std::string& input_path,
     p.vsync_supported=SDL_RenderSetVSync(p.renderer,1)==0 && SDL_RenderSetVSync(p.renderer,0)==0;
     p.refresh_display();
     p.menu=std::make_unique<NativeInputMenu>(p,defaults());
+#ifdef GOLGO_PLATFORM_VITA
+    NativeSettings initial;initial.input=defaults();initial.vsync=true;
+    p.menu->restore_preferences(initial);
+#endif
     char* content_base=SDL_GetBasePath();
     p.patch_path=std::filesystem::path(content_base ? content_base : ".")/"decensor.ips";SDL_free(content_base);
 #ifdef GOLGO_NATIVE_SHADERS
@@ -528,14 +558,25 @@ SdlPresenter::SdlPresenter(bool hidden,bool sound,const std::string& input_path,
 #endif
     if(!content_path.empty())p.patch_path=content_path;
     if(!input_path.empty())p.profile_path=input_path;
+#ifdef GOLGO_PLATFORM_VITA
+    else p.profile_path=std::filesystem::path(vita::data_directory)/"native-input.cfg";
+    p.patch_path="app0:/decensor.ips";
+#else
     else {
         char* base=SDL_GetBasePath();p.profile_path=std::filesystem::path(base ? base : ".")/"native-input.cfg";SDL_free(base);
     }
+#endif
     for(unsigned attempt=0;attempt<2;++attempt) {
         auto source=p.profile_path;if(attempt)source+=".bak";
         std::ifstream settings(source,std::ios::binary|std::ios::ate);if(!settings)continue;
         const auto bytes=settings.tellg();settings.seekg(0);NativeSettings profile;std::string error;
-        if(bytes<=0 || bytes>8192 || !read_native_settings(settings,"SDL2",profile,error) || !p.menu->restore_preferences(profile))
+        bool valid=bytes>0 && bytes<=8192 && read_native_settings(settings,"SDL2",profile,error);
+#ifdef GOLGO_PLATFORM_VITA
+        if(valid){
+            migrate_vita_input(profile.input);
+        }
+#endif
+        if(!valid || !p.menu->restore_preferences(profile))
             std::fprintf(stderr,"[native input] Ignoring invalid configuration: %s\n",source.string().c_str());
         else {p.startup_decensor=profile.decensor;p.startup_cheats=profile.cheats;p.startup_difficulty=profile.difficulty;p.startup_maze_turn_audio=profile.maze_turn_audio;break;}
     }
@@ -586,7 +627,7 @@ void SdlPresenter::completed_update(const NativeFrameResult& result){
     if(result.frame!=p.shader_last_frame+1 || shader_scene!=p.shader_scene)p.shader_renderer->reset_temporal();
     p.shader_scene=shader_scene;p.shader_last_frame=result.frame;
 #endif
-    if(p.aspect!=golgo::host::AspectRatio::Native){
+    if(p.aspect!=golgo::host::AspectRatio::Native && p.framerate==golgo::host::FrameRate::MatchRefresh){
         p.displayed_texture=p.texture;p.displayed_wide=false;
         if(auto* canvas=p.wide_renderer->draw(p.wide_frame,p.game->active_assets(),p.game->display().health_bar().rectangles())){
             const auto width=p.wide_frame.bands().front().view.layout.width;
@@ -677,17 +718,19 @@ void SdlPresenter::present(const FrameDevices& frame,bool paused) {
 #endif
     if(p.menu->view().open())draw_native_menu(p.pixels,p.menu->view());
     else if(p.menu->map_open())p.menu->map_overlay().paint(p.pixels);
-    else {
+    else if(frame.native_pixels_ready()) {
         p.game_picture(frame);
     }
     if(p.menu->map_open() && p.game){p.run_overlay.update(*p.game,true);p.run_overlay.paint(p.pixels);}
     const bool smooth=!blocked && p.paced && p.framerate==golgo::host::FrameRate::MatchRefresh;
     const double since=p.sample_time ? double(SDL_GetPerformanceCounter()-p.sample_time)/p.frequency : 0;
-    const auto* picture=p.interpolation.present(p.pixels.data(),p.clock.alpha(since),smooth);
-    if(SDL_UpdateTexture(p.texture,nullptr,picture,256*sizeof(std::uint32_t))!=0)throw std::runtime_error(SDL_GetError());
+    if(p.menu->view().open() || p.menu->map_open() || frame.native_pixels_ready()){
+        const auto* picture=p.interpolation.present(p.pixels.data(),p.clock.alpha(since),smooth);
+        if(SDL_UpdateTexture(p.texture,nullptr,picture,256*sizeof(std::uint32_t))!=0)throw std::runtime_error(SDL_GetError());
+    }
     p.displayed_texture=p.texture;
     p.displayed_wide=false;
-    if(p.aspect!=golgo::host::AspectRatio::Native && p.game && !p.menu->view().open() && !p.menu->map_open() && !p.failed){
+    if(!host_capabilities().direct_widescreen && p.aspect!=golgo::host::AspectRatio::Native && p.game && !p.menu->view().open() && !p.menu->map_open() && !p.failed){
         SDL_Texture* canvas=p.wide_history->present(p.clock.alpha(since),smooth);
         if(!canvas)canvas=p.wide_renderer->draw(p.wide_frame,p.game->active_assets(),frame.health_bar().rectangles());
         if(canvas){p.displayed_texture=canvas;p.displayed_wide=true;}
@@ -725,7 +768,7 @@ unsigned SdlPresenter::shader_passes() const noexcept {
     return 0;
 #endif
 }
-const SdlMazeStats& SdlPresenter::maze_render_stats() const noexcept {return impl_->maze_renderer->stats();}
+const SdlMazeStats& SdlPresenter::maze_render_stats() const noexcept {static const SdlMazeStats unavailable{};return impl_->maze_renderer ? impl_->maze_renderer->stats() : unavailable;}
 const SdlSideScrollStats& SdlPresenter::sidescroll_render_stats() const noexcept {return impl_->wide_renderer->stats();}
 bool SdlPresenter::match_refresh() const noexcept {return impl_->framerate==golgo::host::FrameRate::MatchRefresh;}
 bool SdlPresenter::game_paused() const noexcept {return impl_->failed || impl_->menu->paused();}

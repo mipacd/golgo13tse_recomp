@@ -18,6 +18,7 @@ public:
         const decomp::NativeVideoReadView&,const decomp::NativePpuRegisterState&,
         const std::array<std::uint8_t,256>& oam, bool reveal_left = false);
     TileFrame& native_frame() noexcept {return native_;}
+    const TileFrame& native_frame() const noexcept {return native_;}
 private:
     struct Actor {std::uint8_t type=0,variant=0,y=240,oam=0;int world_x=0;};
     struct Fragment {TileQuad quad;unsigned priority=0;bool occluded=false,hud=false,behind=false,world=false;};

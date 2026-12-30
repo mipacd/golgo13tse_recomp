@@ -71,7 +71,9 @@ public:
     // The caller owns the command buffer and keeps it alive while attached.
     // Disabling CPU color composition requires a tile output consumer.
     void set_tile_output(TileFrame* output,bool retain_pixels=true);
-    void set_sidescroll_output(SideScrollFrame* output);
+    void set_sidescroll_output(SideScrollFrame* output,bool retain_native_pixels=true);
+    bool native_pixels_ready() const noexcept {return retain_pixels_ && !native_pixels_skipped_;}
+    unsigned native_raster_rows() const noexcept {return native_raster_rows_;}
     FrameDeviceState snapshot() const noexcept;
     // Validates all device fields before mutation. Successful restore discards
     // previous presentation/PCM; the host presents only after the next update.
@@ -120,6 +122,9 @@ private:
     TileFrame* tile_output_=nullptr;
     SideScrollFrame* sidescroll_output_=nullptr;
     bool retain_pixels_=true;
+    bool retain_sidescroll_pixels_=true,native_pixels_skipped_=false;
+    unsigned native_raster_rows_=0;
+    void rebuild_native_pixels();
     bool health_bar_enabled_=false;
     HealthBarOverlay health_bar_;
     // Explicit scene events replace the game's raster polling waits. A status
@@ -229,7 +234,7 @@ public:
     void set_tile_output(TileFrame* output,bool retain_pixels=true);
     // Optional scene-layer capture for the native widescreen migration. The
     // caller owns this buffer; it is derived output, excluded from game saves.
-    void set_sidescroll_output(SideScrollFrame* output);
+    void set_sidescroll_output(SideScrollFrame* output,bool retain_native_pixels=true);
     NativeFrameResult update(std::uint8_t buttons,NativeFrameObserver* observer=nullptr);
     // Trusted in-process value snapshots, not a file format. Faulted/unfinished
     // updates cannot be saved. The caller supplies matching immutable assets;
@@ -262,6 +267,7 @@ private:
     SideScrollFrame* sidescroll_output_=nullptr;
     bool retain_pixels_=true;
     bool updating_=false;
+    bool retain_sidescroll_pixels_=true;
     bool checkpoint_ready_=false;
     bool maze_turn_audio_=false;
     bool health_bar_=false;

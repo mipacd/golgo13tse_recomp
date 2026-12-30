@@ -1,5 +1,6 @@
 #include "input_menu.hpp"
 #include "console_policy.hpp"
+#include "host_capabilities.hpp"
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -55,6 +56,49 @@ void fixed_maze_quality(){
     press(NavDown);press(NavDown);press(NavAccept);
     require(!host.enabled && !menu.view().maze_3d_enabled() && !host.saved.maze_3d &&
         host.saved.maze_resolution==MazeRenderResolution::Standard480,"Native GPU toggle/persistence differs from effective quality");
+}
+struct VitaHost final : NativeMenuHost {
+    AspectRatio aspect=AspectRatio::Native;
+    AudioChannels channels=AudioChannels::Mono;
+    MazeRenderResolution resolution=MazeRenderResolution::Standard480;
+    unsigned aspect_ratio_count() const override{return vita_capabilities().aspects;}
+    unsigned audio_channel_modes() const override{return vita_capabilities().audio_layouts;}
+    unsigned maze_resolution_modes() const override{return vita_capabilities().maze_resolutions;}
+    bool aspect_available() const override{return true;}
+    bool screen_fill_available() const override{return true;}
+    bool set_screen_fill(bool,std::string&) override{return true;}
+    bool audio_channels_available() const override{return true;}
+    bool maze_resolution_available() const override{return vita_capabilities().maze_3d;}
+    bool maze_3d_available() const override{return vita_capabilities().maze_3d;}
+    bool set_aspect(AspectRatio value,std::string&) override{aspect=value;return true;}
+    bool set_audio_channels(AudioChannels value,std::string&) override{channels=value;return true;}
+    void set_maze_resolution(MazeRenderResolution value) override{resolution=value;}
+    MazeRenderResolution maze_resolution_value() const override{return resolution;}
+    bool set_maze_3d(bool,std::string&) override{return true;}
+    bool keyboard_available() const override{return false;}
+    std::string binding_name(InputBinding) const override{return "CONTROL";}
+    bool save_input(const InputProfile&,std::string&) override{return true;}
+    void request_quit() override{}
+};
+void vita_settings(){
+    VitaHost host;NativeInputMenu menu(host,defaults());NativeSettings settings;settings.input=defaults();
+    settings.aspect=AspectRatio::Wide21x9;settings.audio_channels=AudioChannels::Surround71;
+    settings.maze_resolution=MazeRenderResolution::High720;
+    settings.maze_3d=true;
+    require(menu.restore_preferences(settings) && host.aspect==AspectRatio::Native && host.channels==AudioChannels::Mono &&
+        host.resolution==MazeRenderResolution::Standard480 && !menu.view().maze_3d_enabled(),"Vita accepted unsupported desktop settings");
+    PhysicalInput input;menu.sample(input,0);input.keys[18]=true;menu.sample(input,0);input={};menu.sample(input,0);
+    const auto press=[&](unsigned key){menu.sample(input,key);menu.sample(input,0);};
+    // Display page: window and refresh entries remain unavailable; aspect cycles only Native/16:9.
+    press(NavDown);press(NavDown);press(NavAccept);
+    require(!menu.view().rows()[0].enabled && !menu.view().rows()[1].enabled,"Vita exposed window/refresh controls");
+    press(NavDown);press(NavDown);
+    for(unsigned i=0;i<4;++i){press(NavAccept);require(static_cast<unsigned>(host.aspect)==(i+1)%2,"Vita aspect cycle differs from Native/16:9");}
+    press(NavBack);for(unsigned i=0;i<3;++i)press(NavDown);press(NavAccept);press(NavDown);press(NavDown);press(NavDown);
+    require(!menu.view().rows()[2].enabled && !menu.view().rows()[3].enabled,"Vita exposed disabled 3D maze options");
+    press(NavAccept);require(host.resolution==MazeRenderResolution::Standard480,"Disabled Vita maze quality changed");
+    press(NavBack);for(unsigned i=0;i<5;++i)press(NavDown);press(NavAccept);
+    for(unsigned i=0;i<4;++i){press(NavAccept);require(static_cast<unsigned>(host.channels)==(i+1)%2,"Vita audio cycle differs from Mono/Stereo");}
 }
 void checks() {
     {
@@ -284,5 +328,5 @@ void checks() {
     for(unsigned i=0;i<18100;++i)menu.completed_update(frame);require(host.autosaves==2,"disabled autosave wrote data");
 }
 }
-int main(){try{checks();fixed_maze_quality();std::cout<<"Native settings migration, fixed GPU quality, stage events, rational autosave timing and failure backoff passed\n";}
+int main(){try{checks();fixed_maze_quality();vita_settings();std::cout<<"Native settings migration, Vita capabilities, fixed GPU quality, stage events, rational autosave timing and failure backoff passed\n";}
 catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

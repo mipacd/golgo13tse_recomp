@@ -54,11 +54,13 @@ struct NativeMenuHost {
     virtual bool health_bar_available() const {return false;}
     virtual bool screen_fill_available() const {return false;}
     virtual bool aspect_available() const {return false;}
+    virtual unsigned aspect_ratio_count() const {return 3;}
     virtual bool set_aspect(golgo::host::AspectRatio,std::string& error){error="WIDESCREEN UNAVAILABLE";return false;}
     virtual bool maze_3d_available() const {return false;}
     virtual bool set_maze_3d(bool,std::string& error){error="HARDWARE BACKEND UNAVAILABLE";return false;}
     virtual void set_maze_resolution(golgo::host::MazeRenderResolution) {}
     virtual bool maze_resolution_available() const {return false;}
+    virtual unsigned maze_resolution_modes() const {return 4;}
     virtual golgo::host::MazeRenderResolution maze_resolution_value() const {return golgo::host::MazeRenderResolution::Standard480;}
     virtual bool maze_wall_memory_available() const {return false;}
     virtual bool maze_map_available() const {return false;}
@@ -183,6 +185,8 @@ private:
     bool maze_3d_changed(bool,std::string& error) override;
     void maze_resolution_changed(golgo::host::MazeRenderResolution) override;
     bool maze_resolution_available() const override {return host_.maze_resolution_available();}
+    unsigned maze_resolution_modes() const override {return host_.maze_resolution_modes();}
+    unsigned aspect_ratio_count() const override {return host_.aspect_ratio_count();}
     void aspect_changed(golgo::host::AspectRatio) override;
     void framerate_changed(golgo::host::FrameRate) override;
     void vsync_changed(bool) override;

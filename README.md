@@ -120,12 +120,23 @@ See the [build guide](docs/desktop-builds.md) for platform requirements and
 cross-compilation, or [dependency setup](docs/dependencies.md) for offline builds.
 Contributor file selection is covered in [repository contents](docs/repository-content.md).
 
+### Console builds
+
+Console releases provide a standalone Python builder for Linux/WSL. Supply your
+ROM, an optional decensor IPS, and `--dreamcast`, `--vita`, or both; it fetches
+the source, downloads the required toolchains/dependencies, and creates your local
+Dreamcast CDI or Vita VPK. See the [Dreamcast instructions](docs/dreamcast-builds.md)
+and [Vita build instructions](docs/vita-builds.md) for prerequisites,
+installation and controls. Native and 16:9 Vita gameplay have been tested on
+hardware; 3D mazes remain disabled on Vita.
+
 ## Project status and license
 
 Windows and Linux builds have been tested. A universal Intel/Apple Silicon
 macOS 11+ package has been cross-compiled; runtime testing on a Mac is still
-needed. Dreamcast, Vita, 3DS, Switch, and legacy Windows releases remain work
-in progress. See [release status](docs/release-todo.md) and
+needed. Dreamcast and Vita builds are provided through the console builder.
+Dreamcast has known rendering/performance issues; 3DS, Switch, and legacy Windows
+releases remain work in progress. See [release status](docs/release-todo.md) and
 [validation results](docs/desktop-validation.md) for current limitations.
 
 Project-authored code is released under the [MIT License](LICENSE).

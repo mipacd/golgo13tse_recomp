@@ -1,0 +1,35 @@
+name: Console build script
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  builder:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test standalone builder without game data
+        run: python3 tools/test_console_builder.py
+      - name: Test Vita launcher package restrictions
+        run: python3 tools/test_vita_packaging.py
+      - name: Pin builder to the checked-out release commit
+        run: python3 tools/package_console_builder.py --ref "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Golgo13-console-builder
+          path: |
+            out/packages/*-console-builder.py
+            out/packages/*-console-builder.py.sha256
+      - name: Attach script and checksum to the existing published release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$RELEASE_TAG" out/packages/*-console-builder.py out/packages/*-console-builder.py.sha256 --clobber

@@ -8,6 +8,13 @@
       "archive_root": "SDL2-2.32.10",
       "required": ["CMakeLists.txt", "LICENSE.txt"]
     },
+    "sdl2_vita": {
+      "revision": "2956d55797751e9f032a9869ba4461532309cb48",
+      "url": "https://codeload.github.com/libsdl-org/SDL/tar.gz/2956d55797751e9f032a9869ba4461532309cb48",
+      "sha256": "f7a450ba1c76706082ab81dfb3fb18a354666bc334060e28b56c0bc24287d063",
+      "archive_root": "SDL-2956d55797751e9f032a9869ba4461532309cb48",
+      "required": ["CMakeLists.txt", "LICENSE.txt", "include/SDL_version.h", "src/render/vitagxm/SDL_render_vita_gxm.c"]
+    },
     "ymfm": {
       "revision": "81aec25ccbb98f4873a255f7551ac4dadac59b4a",
       "url": "https://codeload.github.com/aaronsgiles/ymfm/tar.gz/81aec25ccbb98f4873a255f7551ac4dadac59b4a",
