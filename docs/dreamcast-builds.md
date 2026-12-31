@@ -43,7 +43,7 @@ source and input staging are fresh on every invocation. Your original files are
 never modified. Without `--ips`, no patch is staged or included. With it,
 `decensor.ips` is available on the disc; enable **Decensor** in the remaster menu.
 
-The same builder also supports `--vita` for a [Vita testing VPK](vita-builds.md);
+The same builder also supports `--vita` for a [ROM-free Vita VPK](vita-builds.md);
 combine `--dreamcast --vita` to build both. `--ref` selects another tag/commit/branch, and
 `--repository` supports a fork or local development repository. Source overrides
 must support the builder protocol; older incompatible revisions are rejected.

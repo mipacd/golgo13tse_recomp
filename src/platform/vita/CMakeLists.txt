@@ -16,8 +16,7 @@ add_custom_command(OUTPUT "${art}/icon0.png" "${art}/bg.png" "${art}/startup.png
 add_custom_target(golgo13_vita_art DEPENDS "${art}/icon0.png" "${art}/bg.png" "${art}/startup.png")
 add_dependencies(golgo13_native golgo13_vita_art)
 vita_create_self(eboot.bin golgo13_native)
-set(content FILE "${ROOT}/assets/prg.bin" prg.bin FILE "${ROOT}/assets/chr.bin" chr.bin
-  FILE "${ROOT}/LICENSE" LICENSE FILE "${ROOT}/THIRD_PARTY_NOTICES.md" THIRD_PARTY_NOTICES.md
+set(content FILE "${ROOT}/LICENSE" LICENSE FILE "${ROOT}/THIRD_PARTY_NOTICES.md" THIRD_PARTY_NOTICES.md
   FILE "${CMAKE_BINARY_DIR}/dependency-licenses/SDL2.txt" licenses/SDL2.txt
   FILE "${ROOT}/packaging/licenses/gcc/COPYING3" licenses/gcc/COPYING3
   FILE "${ROOT}/packaging/licenses/gcc/COPYING.RUNTIME" licenses/gcc/COPYING.RUNTIME
@@ -25,15 +24,8 @@ set(content FILE "${ROOT}/assets/prg.bin" prg.bin FILE "${ROOT}/assets/chr.bin" 
   FILE "${art}/bg.png" sce_sys/livearea/contents/bg.png
   FILE "${art}/startup.png" sce_sys/livearea/contents/startup.png
   FILE "${CMAKE_CURRENT_LIST_DIR}/template.xml" sce_sys/livearea/contents/template.xml)
-if(GOLGO_VITA_IPS)
-  if(NOT EXISTS "${GOLGO_VITA_IPS}")
-    message(FATAL_ERROR "Optional Vita IPS file is missing")
-  endif()
-  # VitaSDK's pack helper assembles command-line resource flags. Stage a simple
-  # filename so user patch names containing spaces or parentheses stay valid.
-  configure_file("${GOLGO_VITA_IPS}" "${CMAKE_CURRENT_BINARY_DIR}/content/decensor.ips" COPYONLY)
-  list(APPEND content FILE "${CMAKE_CURRENT_BINARY_DIR}/content/decensor.ips" decensor.ips)
-endif()
+# Vita packages are ROM-free. Game data is loaded from ux0 at startup, never
+# copied into app0 or generated from a ROM at configure/build time.
 vita_create_vpk(Golgo13-Vita.vpk GOLG00013 eboot.bin VERSION "01.03" NAME "Golgo 13 Recomp" ${content})
 add_custom_target(golgo13_vita_package_check ALL
   COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/vita/verify_package.py" "${CMAKE_CURRENT_BINARY_DIR}/Golgo13-Vita.vpk"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # GOLGO_CONSOLE_BUILDER_PROTOCOL=1
+# GOLGO_VITA_EXTERNAL_DATA=1
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${VITASDK:?Run inside the pinned VitaSDK container or configure VITASDK}"
@@ -7,15 +8,12 @@ jobs="${GOLGO_NATIVE_BUILD_JOBS:-4}"
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "Build jobs must be positive" >&2; exit 1; }
 build=build-vita
 output="${GOLGO_NATIVE_VITA_OUTPUT:-dist/console/vita}"
-patch="${GOLGO_NATIVE_VITA_IPS:-}"
-if [[ -n "$patch" ]]; then patch="$(realpath "$patch")"; fi
 cmake -S src/native -B "$build" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" \
   -DCMAKE_BUILD_TYPE=Release -DGOLGO_PLATFORM=Vita -DVITA=ON \
   -DGOLGO_DEPENDENCY_CACHE="${GOLGO_NATIVE_DEPENDENCY_CACHE:-$PWD/out/dependencies}" \
   -DGOLGO_NATIVE_SDL=ON -DGOLGO_FETCH_SDL2=ON -DGOLGO_LOW_POWER=ON \
-  -DGOLGO_NATIVE_FM=OFF -DGOLGO_NATIVE_SHADERS=OFF -DBUILD_TESTING=OFF \
-  -DGOLGO_VITA_IPS="$patch"
+  -DGOLGO_NATIVE_FM=OFF -DGOLGO_NATIVE_SHADERS=OFF -DBUILD_TESTING=OFF
 cmake --build "$build" --parallel "$jobs"
 mkdir -p "$output"
 cp "$build/vita/Golgo13-Vita.vpk" "$output/"

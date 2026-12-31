@@ -4,24 +4,51 @@ This port requires a homebrew-enabled PS Vita or PlayStation TV and VitaShell.
 Native and 16:9 gameplay have been tested on a PS Vita. The tested widescreen
 scenes ran at approximately 59?60 FPS; 3D mazes remain disabled on this target.
 
-On Linux or WSL, install Python 3.8+, Git and Docker with Linux containers enabled,
-then run the standalone console builder:
+## Install and supply game data
+
+Install `Golgo13-Vita.vpk` using VitaShell. The VPK contains the executable,
+launcher artwork and licenses, with no ROM, extracted PRG/CHR or IPS patch.
+Create this directory using VitaShell or FTP and copy your own files into it:
+
+```text
+ux0:data/Golgo13Recomp/
+  golgo13tse.nes    required: unmodified North American NES ROM
+  decensor.ips     optional: supported anticensorship IPS
+```
+
+The game reads and validates the ROM at startup without writing extracted assets
+to storage. A missing or unsupported ROM displays a ROM-independent error screen;
+release the launch button, then press Cross or Circle to close the app, correct
+the file, and launch again. No game data is loaded
+from the installed app's `app0:` directory. Existing saves and settings in the
+separate data directory are preserved when installing this VPK over an older build.
+
+The optional patch is read from `ux0:data/Golgo13Recomp/decensor.ips` and applied
+in memory when Decensor is On. The setting is disabled when no valid patch is
+available. Keep the ROM unpatched. Files added or replaced while the app is open
+are loaded on the next launch. No ROM or IPS is downloaded by the app or builder.
+
+## Build on Linux or WSL
+
+Install Python 3.8+, Git and Docker with Linux containers enabled, then run the
+updated standalone console builder. A Vita-only build needs no ROM or patch:
 
 ```sh
-python3 build-consoles.py --rom /path/to/golgo13tse.nes --vita
-# Optional user-supplied anticensorship patch:
+python3 build-consoles.py --vita
+# Optional convenience copies, outside the VPK, ready to transfer to ux0:
 python3 build-consoles.py --rom /path/to/golgo13tse.nes --ips /path/to/decensor.ips --vita
-# Both supported consoles:
+# Dreamcast still requires the ROM because its CDI contains game data:
 python3 build-consoles.py --rom /path/to/golgo13tse.nes --dreamcast --vita
 ```
 
 The builder checks out the source, downloads a pinned VitaSDK Docker image and
 SDL2 sources, and produces `Golgo13-Vita.vpk` under `console-builds/vita-*`.
-It extracts the supplied ROM's assets into the package; no separate ROM file is
-needed on the Vita. Install the VPK using VitaShell. Packages contain your game
-data and should not be redistributed. No ROM or IPS is downloaded by the builder.
-The optional IPS remains a separate, switchable file inside the installed app.
-Decensor is disabled in the menu when no patch was supplied.
+If `--rom` or `--ips` is supplied, convenience copies are placed separately under
+that output folder's `ux0/data/Golgo13Recomp/`; copy those files to the Vita's
+matching data directory. The VPK itself remains ROM-free. Output folders with
+these optional user-supplied files contain game data and should not be redistributed.
+The updated builder rejects source revisions that predate ROM-free Vita packaging.
+Previously released builders retain the behavior of their pinned source versions.
 
 ## Controls
 
@@ -82,9 +109,9 @@ renderer with frame batching enabled.
 ## Building an existing checkout
 
 The standalone builder is the recommended route. Developers with VitaSDK can
-also extract `assets/prg.bin` and `assets/chr.bin`, then run
-`bash tools/vita/build.sh` with `VITASDK` configured. Build products go into
-`dist/console/vita/`. `GOLGO_NATIVE_VITA_IPS` optionally names a patch to package.
+also run `bash tools/vita/build.sh` with `VITASDK` configured. No ROM, extracted
+assets or patch is required to compile or package. Build products go into
+`dist/console/vita/`; game data must be copied to ux0 separately.
 Dependencies are fetched into the normal ignored dependency cache, rather than
 committed to the repository.
 

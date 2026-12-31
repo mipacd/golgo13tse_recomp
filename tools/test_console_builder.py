@@ -21,7 +21,7 @@ SPEC.loader.exec_module(builder)
 
 class BuilderTests(unittest.TestCase):
     def test_cli_errors_before_build(self):
-        for args in ([], ["--rom", "missing"],
+        for args in ([], ["--rom", "missing"], ["--dreamcast"], ["--vita", "--ips", "missing"],
                      ["--rom", "missing", "--dreamcast", "--jobs", "0"]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exit:
                 builder.main(args)
@@ -97,7 +97,7 @@ class BuilderTests(unittest.TestCase):
             (origin / "tools/dreamcast").mkdir(parents=True)
             (origin / "tools/dreamcast/build-native.sh").write_text("#!/bin/sh\n# GOLGO_CONSOLE_BUILDER_PROTOCOL=1\n")
             (origin / "tools/vita").mkdir(parents=True)
-            (origin / "tools/vita/build.sh").write_text("#!/bin/sh\n# GOLGO_CONSOLE_BUILDER_PROTOCOL=1\n")
+            (origin / "tools/vita/build.sh").write_text("#!/bin/sh\n# GOLGO_CONSOLE_BUILDER_PROTOCOL=1\n# GOLGO_VITA_EXTERNAL_DATA=1\n")
             git("add", ".");git("commit", "--quiet", "-m", "Fixture")
             revision = git("rev-parse", "HEAD").decode().strip()
             with contextlib.redirect_stdout(io.StringIO()):
@@ -159,8 +159,44 @@ class BuilderTests(unittest.TestCase):
                 pull.assert_called_once_with(["docker","pull",builder.VITA_IMAGE])
                 command=popen.call_args.args[0]
                 self.assertEqual(command[-3:],[builder.VITA_IMAGE,"bash","tools/vita/build.sh"])
-                self.assertEqual("GOLGO_NATIVE_VITA_IPS=assets/decensor.ips" in command,patched)
+                self.assertNotIn("GOLGO_NATIVE_VITA_IPS=assets/decensor.ips",command)
                 self.assertNotIn("GOLGO_NATIVE_DC_IPS=assets/decensor.ips",command)
+
+    @unittest.skipIf(os.name == "nt", "Full orchestration requires Linux paths")
+    def test_vita_build_is_rom_free_with_optional_external_files(self):
+        rom=builder.HEADER+bytes(2*builder.BANK_SIZE)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            def checkout(repository,ref,source,targets):
+                source.mkdir()
+                for name in ('LICENSE','THIRD_PARTY_NOTICES.md'):(source/name).write_text('fixture')
+                return 'c'*40
+            def build(target,source,cache,jobs,has_patch,log):
+                self.assertEqual(target,'vita')
+                self.assertFalse((source/'assets').exists())
+                result=source/'dist/console/vita';result.mkdir(parents=True)
+                (result/'Golgo13-Vita.vpk').write_bytes(b'ROM-free fixture')
+                return result
+            for supplied in (False,True):
+                with self.subTest(supplied=supplied),mock.patch.object(builder,'load_rom',return_value=rom) as load, \
+                     mock.patch.object(builder,'load_patch',return_value=b'optional'), \
+                     mock.patch.object(builder.shutil,'which',return_value='/bin/tool'), \
+                     mock.patch.object(builder,'run'), \
+                     mock.patch.object(builder.subprocess,'check_output',return_value='linux\n'), \
+                     mock.patch.object(builder,'checkout',side_effect=checkout), \
+                     mock.patch.object(builder,'build_console',side_effect=build),contextlib.redirect_stdout(io.StringIO()):
+                    output=root/str(supplied)
+                    args=['--vita','--work-dir',str(root/'work'),'--output',str(output)]
+                    if supplied:args+=['--rom',str(root/'game.nes'),'--ips',str(root/'patch.ips')]
+                    self.assertEqual(builder.main(args),0)
+                    self.assertEqual(load.called,supplied)
+                    result=next(output.iterdir());external=result/'ux0/data/Golgo13Recomp'
+                    self.assertEqual(external.exists(),supplied)
+                    if supplied:
+                        self.assertEqual((external/'golgo13tse.nes').read_bytes(),rom)
+                        self.assertEqual((external/'decensor.ips').read_bytes(),b'optional')
+                    self.assertEqual((result/'Golgo13-Vita.vpk').read_bytes(),b'ROM-free fixture')
+                    self.assertIn('Game data in package: no',(result/'BUILD-INFO.txt').read_text())
 
     @unittest.skipIf(os.name == "nt", "Full orchestration requires Linux paths")
     def test_fresh_workspaces_and_optional_ips(self):

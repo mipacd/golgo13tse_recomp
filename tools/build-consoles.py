@@ -120,6 +120,8 @@ def checkout(repository, ref, destination, targets=("dreamcast",)):
             raise ValueError(f"Selected source revision does not contain the {target} builder.")
         if "# GOLGO_CONSOLE_BUILDER_PROTOCOL=1" not in entry.read_text(encoding="utf-8"):
             raise ValueError("Selected source revision is not compatible with this console builder; choose a matching/newer release ref.")
+        if target == "vita" and "# GOLGO_VITA_EXTERNAL_DATA=1" not in entry.read_text(encoding="utf-8"):
+            raise ValueError("Selected source predates ROM-free Vita packages; choose a matching/newer source ref.")
     return revision
 
 
@@ -135,7 +137,7 @@ def build_console(target, source, cache, jobs, has_patch, log):
                "--env", f"GOLGO_NATIVE_BUILD_JOBS={jobs}",
                "--env", "GOLGO_NATIVE_DC_SKIP_GPU_PROBES=1",
                "--env", f"GOLGO_NATIVE_{prefix}_OUTPUT=dist/console/{target}"]
-    if has_patch:
+    if has_patch and target == "dreamcast":
         command += ["--env", f"GOLGO_NATIVE_{prefix}_IPS=assets/decensor.ips"]
     command += [image, "bash", script]
     with log.open("w", encoding="utf-8") as stream:
@@ -169,10 +171,10 @@ def write_checksums(directory):
 def parser():
     value = argparse.ArgumentParser(description=__doc__, epilog=(
         "Requires Python 3.8+, Git, and a running Docker Engine/Desktop with Linux containers. "
-        "SDKs and pinned build dependencies are downloaded automatically. Generated console packages contain your game data."))
+        "SDKs and pinned build dependencies are downloaded automatically. Dreamcast packages contain your game data; Vita VPKs are ROM-free."))
     value.add_argument("--version", action="version", version=f"Golgo 13 console builder {BUILDER_VERSION} ({DEFAULT_REF})")
-    value.add_argument("--rom", required=True, help="Unmodified North American .nes ROM")
-    value.add_argument("--ips", help="Optional supported decensor IPS, included as a switchable package file")
+    value.add_argument("--rom", help="Unmodified North American .nes ROM (required for Dreamcast; optional external Vita file)")
+    value.add_argument("--ips", help="Optional supported patch (embedded on Dreamcast; external file on Vita). Requires --rom to validate.")
     value.add_argument("--dreamcast", action="append_const", const="dreamcast", dest="targets", help="Build a Dreamcast CDI")
     value.add_argument("--vita", action="append_const", const="vita", dest="targets", help="Build a PS Vita VPK")
     value.add_argument("--ref", default=DEFAULT_REF, help="Source branch/tag/commit (release builders pin a commit)")
@@ -188,6 +190,10 @@ def main(argv=None):
     args = cli.parse_args(argv)
     if not args.targets:
         cli.error("select at least one console: --dreamcast and/or --vita")
+    if "dreamcast" in args.targets and not args.rom:
+        cli.error("--rom is required for Dreamcast; Vita can be built without game data")
+    if args.ips and not args.rom:
+        cli.error("--ips requires --rom to validate the patch; Vita users can also copy decensor.ips directly to ux0")
     if args.jobs < 1:
         cli.error("--jobs must be positive")
     if sys.version_info < (3, 8):
@@ -196,7 +202,7 @@ def main(argv=None):
         cli.error("run this builder in Linux or WSL, not native Windows/macOS")
     workspace = None
     try:
-        rom = load_rom(input_path(args.rom))
+        rom = load_rom(input_path(args.rom)) if args.rom else None
         patch = load_patch(input_path(args.ips), rom) if args.ips else None
         for tool in ("git", "docker"):
             if not shutil.which(tool):
@@ -218,12 +224,13 @@ def main(argv=None):
         source = workspace / "source"
         revision = checkout(args.repository, args.ref, source, args.targets)
         print(f"Source commit: {revision}", flush=True)
-        assets = source / "assets"
-        assets.mkdir(exist_ok=True)
-        (assets / "prg.bin").write_bytes(rom[16:16 + BANK_SIZE])
-        (assets / "chr.bin").write_bytes(rom[16 + BANK_SIZE:])
-        if patch is not None:
-            (assets / "decensor.ips").write_bytes(patch)
+        if "dreamcast" in args.targets:
+            assets = source / "assets"
+            assets.mkdir(exist_ok=True)
+            (assets / "prg.bin").write_bytes(rom[16:16 + BANK_SIZE])
+            (assets / "chr.bin").write_bytes(rom[16 + BANK_SIZE:])
+            if patch is not None:
+                (assets / "decensor.ips").write_bytes(patch)
         cache = work / "dependencies"
         cache.mkdir(exist_ok=True)
         output = input_path(args.output)
@@ -232,11 +239,21 @@ def main(argv=None):
             built = build_console(target, source, cache, args.jobs, patch is not None, workspace / f"{target}-build.log")
             destination = Path(tempfile.mkdtemp(prefix=f"{target}-{revision[:12]}-", dir=output))
             shutil.copytree(built, destination, dirs_exist_ok=True)
+            if target == "vita" and rom is not None:
+                # Convenience copies for VitaShell/FTP, separate from the VPK.
+                external = destination / "ux0/data/Golgo13Recomp"
+                external.mkdir(parents=True, exist_ok=True)
+                (external / "golgo13tse.nes").write_bytes(rom)
+                if patch is not None:
+                    (external / "decensor.ips").write_bytes(patch)
             for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
                 shutil.copy2(source / name, destination / name)
             info = (f"Builder: {BUILDER_VERSION}\nSource commit: {revision}\nTarget: {target}\n"
-                    f"Toolchain: {TOOLCHAINS[target]}\nDecensor IPS included: {'yes' if patch is not None else 'no'}\n"
-                    f"Normalized ROM SHA256: {hashlib.sha256(rom).hexdigest()}\n")
+                    f"Toolchain: {TOOLCHAINS[target]}\n"
+                    f"Game data in package: {'yes' if target == 'dreamcast' else 'no (external ux0 files)'}\n"
+                    f"Decensor IPS supplied: {'yes' if patch is not None else 'no'}\n")
+            if rom is not None:
+                info += f"Normalized ROM SHA256: {hashlib.sha256(rom).hexdigest()}\n"
             (destination / "BUILD-INFO.txt").write_text(info, encoding="utf-8")
             write_checksums(destination)
             print(f"\n{target} output: {destination}\nBuild logs/source: {workspace}", flush=True)

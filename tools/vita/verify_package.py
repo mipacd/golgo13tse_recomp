@@ -1,5 +1,5 @@
 """Check Vita launcher image restrictions in the actual packaged VPK (stdlib only)."""
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -51,14 +51,22 @@ def verify_png(data,size,name):
 
 def verify_package(path):
     with zipfile.ZipFile(path) as package:
-        names=package.namelist()
+        # Check the original ZIP spelling before ZipInfo normalizes host paths.
+        names=[entry.orig_filename for entry in package.infolist()]
         if len(set(names))!=len(names):raise ValueError("Duplicate files in VPK")
+        for name in names:
+            member=PurePosixPath(name.lower())
+            if member.is_absolute() or '..' in member.parts or '\\' in name:
+                raise ValueError("Unsafe VPK path: "+name)
+            if (member.suffix in {'.nes','.ips'} or 'assets' in member.parts or
+                    (member.suffix=='.bin' and member.as_posix()!='eboot.bin')):
+                raise ValueError("Game data must stay outside the ROM-free VPK: "+name)
         if package.testzip():raise ValueError("VPK ZIP checksum failure")
         for name,size in IMAGES.items():verify_png(package.read(name),size,name)
         template=ET.fromstring(package.read("sce_sys/livearea/contents/template.xml"))
         if template.tag!="livearea" or template.findtext("livearea-background/image")!="bg.png" or template.findtext("gate/startup-image")!="startup.png":
             raise ValueError("LiveArea template does not reference the packaged images")
-    print(f"PASS: Vita indexed LiveArea PNGs, dimensions, pixel streams, XML and ZIP: {path}")
+    print(f"PASS: ROM-free Vita VPK, indexed LiveArea PNGs, dimensions, pixel streams, XML and ZIP: {path}")
 
 
 if __name__=="__main__":

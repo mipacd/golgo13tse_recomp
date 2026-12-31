@@ -8,6 +8,7 @@
 #endif
 #ifdef GOLGO_NATIVE_SDL
 #include "sdl_presenter.hpp"
+#include "sdl_startup_error.hpp"
 #include <SDL.h>
 #endif
 #include <chrono>
@@ -79,7 +80,11 @@ int main(int argc,char** argv) {
         if(!diagnostic && !explicit_window){window=true;realtime=true;if(!explicit_frames)frames=0;}
 #endif
 #ifdef GOLGO_PLATFORM_VITA
-        const auto data=std::make_shared<const golgo13::decomp::NativeCartridgeImage>(load("app0:/prg.bin"),load("app0:/chr.bin"));
+        const auto cartridge_path=rom_path.empty() ? std::filesystem::path(golgo13::native::vita::rom_file) : std::filesystem::u8path(rom_path);
+        if(!std::filesystem::exists(cartridge_path))throw std::runtime_error(
+            "ROM not found.\n\nCopy your unmodified North American ROM to:\n"+
+            cartridge_path.string()+"\n\nThen launch the game again.");
+        const auto data=golgo13::native::load_cartridge_rom(cartridge_path);
 #else
         const auto data=!assets.empty() ?
             std::make_shared<const golgo13::decomp::NativeCartridgeImage>(load(assets+"/prg.bin"),load(assets+"/chr.bin")) :
@@ -171,7 +176,12 @@ int main(int argc,char** argv) {
 #endif
         std::fprintf(stderr,"%s\n",error.what());
 #ifdef GOLGO_NATIVE_SDL
+#ifdef GOLGO_PLATFORM_VITA
+        if(!golgo13::native::show_startup_error(error.what(),"VITA gxm",true))
+            golgo13::native::vita::log("[startup screen] %s\n",SDL_GetError());
+#else
         if(window && !hidden)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Golgo 13",error.what(),nullptr);
+#endif
 #endif
         return 1;
     }

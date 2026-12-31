@@ -123,9 +123,11 @@ Contributor file selection is covered in [repository contents](docs/repository-c
 ### Console builds
 
 Console releases provide a standalone Python builder for Linux/WSL. Supply your
-ROM, an optional decensor IPS, and `--dreamcast`, `--vita`, or both; it fetches
-the source, downloads the required toolchains/dependencies, and creates your local
-Dreamcast CDI or Vita VPK. See the [Dreamcast instructions](docs/dreamcast-builds.md)
+ROM for Dreamcast, an optional decensor IPS, and `--dreamcast`, `--vita`, or both;
+it fetches the source, downloads the required toolchains/dependencies, and creates
+your local Dreamcast CDI or ROM-free Vita VPK. Updated Vita-only builds need no
+ROM at compile time; place `golgo13tse.nes` and optional `decensor.ips` in
+`ux0:data/Golgo13Recomp/` before playing. See the [Dreamcast instructions](docs/dreamcast-builds.md)
 and [Vita build instructions](docs/vita-builds.md) for prerequisites,
 installation and controls. Native and 16:9 Vita gameplay have been tested on
 hardware; 3D mazes remain disabled on Vita.

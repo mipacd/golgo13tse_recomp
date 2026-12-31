@@ -72,5 +72,21 @@ class VitaPackagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'template'):
             verify_package(self.package({'sce_sys/livearea/contents/template.xml':template}))
 
+    def test_game_data_cannot_be_packaged(self):
+        for name in ('golgo13tse.nes','DECENSOR.IPS','prg.bin','chr.bin','data/PRG.BIN','assets/tiles.dat'):
+            with self.subTest(name=name),self.assertRaisesRegex(ValueError,'outside the ROM-free VPK'):
+                verify_package(self.package({name:b'fixture game data'}))
+        with redirect_stdout(StringIO()):
+            verify_package(self.package({'eboot.bin':b'fixture executable'}))
+
+    def test_unsafe_package_paths_are_rejected(self):
+        for name in ('../outside','/absolute',r'data\file'):
+            path=self.package({name:b'fixture'})
+            # ZipInfo normalizes backslashes on Windows. Patch both ZIP name
+            # records so the validator sees the malformed path on every host.
+            if '\\' in name:path.write_bytes(path.read_bytes().replace(name.replace('\\','/').encode(),name.encode()))
+            with self.subTest(name=name),self.assertRaisesRegex(ValueError,'Unsafe VPK path'):
+                verify_package(path)
+
 
 if __name__=='__main__':unittest.main()

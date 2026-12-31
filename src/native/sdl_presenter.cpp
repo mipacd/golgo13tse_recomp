@@ -560,7 +560,7 @@ SdlPresenter::SdlPresenter(bool hidden,bool sound,const std::string& input_path,
     if(!input_path.empty())p.profile_path=input_path;
 #ifdef GOLGO_PLATFORM_VITA
     else p.profile_path=std::filesystem::path(vita::data_directory)/"native-input.cfg";
-    p.patch_path="app0:/decensor.ips";
+    p.patch_path=vita::patch_file;
 #else
     else {
         char* base=SDL_GetBasePath();p.profile_path=std::filesystem::path(base ? base : ".")/"native-input.cfg";SDL_free(base);
